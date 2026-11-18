@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+/.pnp
+.pnp.js
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Build and test outputs
+build/
+dist/
+coverage/
+
+# Runtime-uploaded user media (preserve required default assets)
+Server/public/images/*
+!Server/public/images/defaultProfile.png
+!Server/public/images/defaultCover.jpg
+Server/public/videos/*
+Server/private/
+
+# Logs and debug files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+desktop.ini
