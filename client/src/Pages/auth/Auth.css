@@ -254,6 +254,11 @@
   color: var(--nex-success);
 }
 
+.username-status-badge.unverified {
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #f59e0b;
+}
+
 .username-status-badge.taken,
 .username-status-badge.invalid,
 .username-status-badge.reserved {
@@ -309,6 +314,10 @@
 
 .username-feedback-text.checking {
   color: var(--nex-secondary);
+}
+
+.username-feedback-text.unverified {
+  color: #f59e0b;
 }
 
 .nex-auth-input {

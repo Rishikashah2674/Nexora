@@ -116,8 +116,8 @@ function ProfileModal({ modalOpened, setModalOpened, data, onUpdateSuccess }) {
           setUsernameMessage(resData.message || 'Username already taken');
         }
       } catch (err) {
-        setUsernameStatus('taken');
-        setUsernameMessage('Error checking username availability');
+        setUsernameStatus('unverified');
+        setUsernameMessage('Could not reach server to check availability — Save will validate on submit');
       }
     }, 350);
 
@@ -346,6 +346,9 @@ function ProfileModal({ modalOpened, setModalOpened, data, onUpdateSuccess }) {
                 )}
                 {usernameStatus === 'checking' && (
                   <span className="pm-badge pm-badge-checking">Checking...</span>
+                )}
+                {usernameStatus === 'unverified' && (
+                  <span className="pm-badge pm-badge-info">Pending server check</span>
                 )}
                 {(usernameStatus === 'taken' ||
                   usernameStatus === 'reserved' ||

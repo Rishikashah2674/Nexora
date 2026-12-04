@@ -14,6 +14,13 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import NexoraLogo from '../../Components/Brand/NexoraLogo';
 
+const RESERVED_USERNAMES = new Set([
+  'admin', 'administrator', 'nexora', 'root', 'settings',
+  'api', 'auth', 'null', 'undefined', 'support', 'help',
+  'moderator', 'system', 'dashboard', 'explore', 'search',
+  'profile', 'user', 'users', 'post', 'posts'
+]);
+
 const Auth = () => {
   const [isSignUp, setIsSignUp] = useState(false);
   const dispatch = useDispatch();
@@ -59,27 +66,56 @@ const Auth = () => {
       setUsernameFeedback('Only letters, numbers, and underscores allowed');
       return;
     }
+    if (RESERVED_USERNAMES.has(trimmed)) {
+      setUsernameStatus('reserved');
+      setUsernameFeedback(`The username '${trimmed}' is reserved by Nexora`);
+      return;
+    }
 
     setUsernameStatus('checking');
     setUsernameFeedback('Checking availability...');
 
-    const timer = setTimeout(async () => {
+    let active = true;
+    let retryTimer = null;
+
+    const verifyUsername = async (attempt = 1) => {
       try {
         const { data: res } = await checkUsername(trimmed);
+        if (!active) return;
         if (res.available) {
           setUsernameStatus('available');
           setUsernameFeedback(`@${trimmed} is available!`);
         } else {
-          setUsernameStatus(res.reason === 'reserved' ? 'reserved' : 'taken');
+          setUsernameStatus(res.reason === 'reserved' ? 'reserved' : res.reason === 'invalid_format' ? 'invalid' : 'taken');
           setUsernameFeedback(res.message || 'Username is not available');
         }
       } catch (err) {
-        setUsernameStatus('invalid');
-        setUsernameFeedback('Could not verify username availability');
+        if (!active) return;
+        const isTransient = !err?.response || err?.code === 'ECONNABORTED' || err?.response?.status >= 500;
+        if (isTransient && attempt === 1) {
+          setUsernameStatus('checking');
+          setUsernameFeedback('Waking up server to verify username...');
+          retryTimer = setTimeout(() => {
+            if (active) verifyUsername(2);
+          }, 1500);
+          return;
+        }
+        setUsernameStatus('unverified');
+        const detail = err?.response?.data?.message;
+        setUsernameFeedback(
+          detail ||
+            'Could not reach server to verify availability right now — you can still submit to complete signup.'
+        );
       }
-    }, 350);
+    };
 
-    return () => clearTimeout(timer);
+    const timer = setTimeout(() => verifyUsername(1), 350);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      if (retryTimer) clearTimeout(retryTimer);
+    };
   }, [data.username, isSignUp]);
 
   const emailValidation = isSignUp && data.email ? validateEmail(data.email) : { valid: true };
@@ -115,7 +151,7 @@ const Auth = () => {
         setConfirmPass(false);
         return;
       }
-      if (usernameStatus !== 'available') {
+      if (usernameStatus !== 'available' && usernameStatus !== 'unverified') {
         return;
       }
       dispatch(signUp(data));
@@ -151,7 +187,7 @@ const Auth = () => {
         data.lastname &&
         data.confirmpass &&
         data.username &&
-        usernameStatus === 'available'
+        (usernameStatus === 'available' || usernameStatus === 'unverified')
       )
     : Boolean(data.email && data.password);
 
@@ -267,6 +303,7 @@ const Auth = () => {
                         <span className={`username-status-badge ${usernameStatus}`}>
                           {usernameStatus === 'checking' && 'Checking...'}
                           {usernameStatus === 'available' && '✓ Available'}
+                          {usernameStatus === 'unverified' && '⚠ Server Offline / Waking'}
                           {usernameStatus === 'taken' && '✕ Taken'}
                           {usernameStatus === 'invalid' && '✕ Invalid'}
                           {usernameStatus === 'reserved' && '✕ Reserved'}
@@ -283,6 +320,8 @@ const Auth = () => {
                         value={data.username}
                         onChange={(e) => {
                           setData({ ...data, username: e.target.value.toLowerCase().trim() });
+                          if (validationError) setValidationError('');
+                          if (error) dispatch(clearAuthError());
                         }}
                         autoComplete="username"
                         required

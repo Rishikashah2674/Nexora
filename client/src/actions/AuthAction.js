@@ -4,6 +4,12 @@ const extractErrorMessage = (error, fallback) => {
     const data = error?.response?.data;
     if (data && typeof data.message === 'string') return data.message;
     if (typeof data === 'string' && data.trim()) return data;
+    if (error?.code === 'ECONNABORTED') {
+        return 'Server request timed out. The backend may still be starting up — please try again.';
+    }
+    if (!error?.response) {
+        return 'Unable to reach the Nexora server. Check your backend connection and CORS configuration.';
+    }
     return fallback;
 };
 
