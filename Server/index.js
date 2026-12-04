@@ -50,7 +50,7 @@ initSocketServer(httpServer);
 // MiddleWare
 app.use(bodyParser.json({ limit: "30mb", extended: true }));
 app.use(bodyParser.urlencoded({ limit: "30mb", extended: true }));
-app.use(cors({
+const corsOptions = {
     origin: (origin, callback) => {
         if (isOriginAllowed(origin)) {
             return callback(null, true);
@@ -59,8 +59,13 @@ app.use(cors({
         corsErr.statusCode = 403;
         return callback(corsErr);
     },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true
-}));
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 // Health check endpoint for Render monitoring and readiness verification
 const DB_STATE_LABELS = {

@@ -1,10 +1,15 @@
 import UserModel, { validateUsername, validateEmail, validatePassword } from '../Models/userModel.js';
+import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { isEmailConfigured, sendPasswordResetEmail } from '../Services/emailService.js';
 
 const RESET_TOKEN_EXPIRY_MS = 20 * 60 * 1000; // 20 minutes
+
+const isUserStoreReady = () =>
+    mongoose.connection?.readyState === 1 ||
+    UserModel.findOne !== mongoose.Model.findOne;
 
 export const sanitizeUserDocument = (userDoc) => {
     const raw = userDoc?._doc ? { ...userDoc._doc } : { ...userDoc };
@@ -30,19 +35,35 @@ export const signAuthToken = (user) => {
 
 // Register new user (Module 1.1 & 1.3: Unique username, email format, and password complexity validation)
 export const registerUser = async (req, res) => {
-    const { email, password, firstname, lastname, username } = req.body;
+    const { email, password, firstname, lastname, username } = req.body || {};
 
     try {
-        if (!email || !password || !firstname || !lastname || !username) {
+        const cleanFirst = typeof firstname === 'string' ? firstname.trim() : '';
+        const cleanLast = typeof lastname === 'string' ? lastname.trim() : '';
+
+        if (!email || !password || !cleanFirst || !cleanLast || !username) {
             return res.status(400).json({ message: "All fields (firstname, lastname, username, email, password) are required!" });
         }
 
         // Validate username format and check reserved list
-        const usernameCheck = validateUsername(username);
+        const usernameCheck = validateUsername(String(username).trim().replace(/^@+/, ''));
         if (!usernameCheck.valid) {
             return res.status(400).json({ message: usernameCheck.message });
         }
         const cleanUsername = usernameCheck.username;
+
+        // Validate email format before DB check
+        const emailCheck = validateEmail(email);
+        if (!emailCheck.valid) {
+            return res.status(400).json({ message: emailCheck.message });
+        }
+        const cleanEmail = emailCheck.email;
+
+        if (!isUserStoreReady()) {
+            return res.status(503).json({
+                message: "Database connection is temporarily unavailable. Please try again in a moment."
+            });
+        }
 
         // Check for duplicate username
         const existingUsername = await UserModel.findOne({ username: cleanUsername });
@@ -50,20 +71,13 @@ export const registerUser = async (req, res) => {
             return res.status(400).json({ message: "This username is already taken. Please choose another." });
         }
 
-        // Validate email format
-        const emailCheck = validateEmail(email);
-        if (!emailCheck.valid) {
-            return res.status(400).json({ message: emailCheck.message });
-        }
-        const cleanEmail = emailCheck.email;
-
         // Check for duplicate email
         const existingEmail = await UserModel.findOne({ email: cleanEmail });
         if (existingEmail) {
-            return res.status(400).json({ message: "This user already exists!" });
+            return res.status(400).json({ message: "An account with this email already exists!" });
         }
 
-        // Enforce password complexity (min 8 chars, 1 number, 1 special char)
+        // Enforce password complexity
         const passwordCheck = validatePassword(password);
         if (!passwordCheck.valid) {
             return res.status(400).json({ message: passwordCheck.message });
@@ -76,8 +90,8 @@ export const registerUser = async (req, res) => {
         const newUser = new UserModel({
             email: cleanEmail,
             username: cleanUsername,
-            firstname: firstname.trim(),
-            lastname: lastname.trim(),
+            firstname: cleanFirst,
+            lastname: cleanLast,
             password: hashedPass,
             isAdmin: false,
             isPrivate: false,
@@ -91,60 +105,87 @@ export const registerUser = async (req, res) => {
 
         const token = signAuthToken(user);
         const sanitizedUser = sanitizeUserDocument(user);
-        res.status(200).json({ user: sanitizedUser, token });
+        return res.status(200).json({ user: sanitizedUser, token });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        if (error?.code === 11000) {
+            const dupField = error?.keyPattern?.username ? 'username' : 'email';
+            return res.status(400).json({
+                message:
+                    dupField === 'username'
+                        ? "This username is already taken. Please choose another."
+                        : "An account with this email already exists!"
+            });
+        }
+        const safeMsg =
+            process.env.NODE_ENV === 'production'
+                ? "Unable to complete registration right now. Please try again."
+                : error.message;
+        return res.status(500).json({ message: safeMsg });
     }
 };
 
 
 // Login users (Module 1.1 & 1.3: Compatible login via email OR username, rejects deactivated accounts)
 export const loginUser = async (req, res) => {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
     try {
-        if (!email || !password) {
-            return res.status(400).json("Please enter both email and password!");
+        const rawIdentifier = typeof email === 'string' ? email.trim() : '';
+        if (!rawIdentifier || typeof password !== 'string' || !password) {
+            return res.status(400).json({ message: "Please enter both your email/username and password." });
         }
 
-        const identifier = email.trim().toLowerCase();
+        if (!isUserStoreReady()) {
+            return res.status(503).json({
+                message: "Database connection is temporarily unavailable. Please try again in a moment."
+            });
+        }
 
-        // Support login via email OR username while remaining backward-compatible
+        const cleanIdentifier = rawIdentifier.toLowerCase();
+        const normalizedHandle = cleanIdentifier.startsWith('@')
+            ? cleanIdentifier.replace(/^@+/, '')
+            : cleanIdentifier;
+
+        // Support login via email OR username (with or without leading '@')
         const user = await UserModel.findOne({
-            $or: [{ email: identifier }, { username: identifier }]
+            $or: [{ email: cleanIdentifier }, { username: normalizedHandle }]
         });
 
-        if (user) {
-            const validity = await bcrypt.compare(password, user.password);
-
-            if (!validity) {
-                return res.status(400).json("Sorry, Please enter the correct email or password!");
-            }
-
-            // Prevent banned accounts from logging in
-            if (user.isBanned) {
-                return res.status(403).json({
-                    message: user.banReason
-                        ? `This account has been banned: ${user.banReason}`
-                        : "This account has been banned and cannot log in."
-                });
-            }
-
-            // Prevent deactivated accounts from logging in (checked after password verification to avoid leaking status)
-            if (user.isDeactivated) {
-                return res.status(403).json({
-                    message: "This account has been deactivated and cannot log in."
-                });
-            }
-
-            const token = signAuthToken(user);
-            const sanitizedUser = sanitizeUserDocument(user);
-            return res.status(200).json({ user: sanitizedUser, token });
-        } else {
-            return res.status(404).json("Sorry, Please enter the correct email or password!");
+        if (!user || typeof user.password !== 'string') {
+            return res.status(401).json({ message: "Invalid email, username, or password." });
         }
+
+        const validity = await bcrypt.compare(password, user.password);
+
+        if (!validity) {
+            return res.status(401).json({ message: "Invalid email, username, or password." });
+        }
+
+        // Prevent banned accounts from logging in
+        if (user.isBanned) {
+            return res.status(403).json({
+                message: user.banReason
+                    ? `This account has been banned: ${user.banReason}`
+                    : "This account has been banned and cannot log in."
+            });
+        }
+
+        // Prevent deactivated accounts from logging in (checked after password verification to avoid leaking status)
+        if (user.isDeactivated) {
+            return res.status(403).json({
+                message: "This account has been deactivated and cannot log in."
+            });
+        }
+
+        const token = signAuthToken(user);
+        const sanitizedUser = sanitizeUserDocument(user);
+        return res.status(200).json({ user: sanitizedUser, token });
     } catch (error) {
-        return res.status(500).json({ message: error.message });
+        const safeMsg =
+            process.env.NODE_ENV === 'production'
+                ? "Unable to sign in right now. Please try again."
+                : error.message;
+        return res.status(500).json({ message: safeMsg });
     }
 };
 
