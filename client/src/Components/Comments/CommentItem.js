@@ -7,6 +7,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 const formatCommentTime = (isoDate) => {
   if (!isoDate) return 'Just now';
@@ -32,7 +33,7 @@ const CommentItem = ({
   isReply = false,
   forceExpandReplies = false
 }) => {
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const serverPublic = getPublicImagesBase();
 
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(comment.content || '');

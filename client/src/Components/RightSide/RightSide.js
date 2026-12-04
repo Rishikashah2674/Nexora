@@ -6,13 +6,14 @@ import { logOut } from '../../actions/AuthAction';
 import { getAllUser } from '../../api/UserRequest';
 import UserFollow from '../UserFollow/UserFollow';
 import { TrendData } from '../Data/TrendData';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 const RightSide = ({ onOpenSearch }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.authReducer.authData || {});
   const [suggestedUsers, setSuggestedUsers] = useState([]);
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || "http://localhost:5000/images/";
+  const serverPublic = getPublicImagesBase();
 
   useEffect(() => {
     const fetchSuggestions = async () => {

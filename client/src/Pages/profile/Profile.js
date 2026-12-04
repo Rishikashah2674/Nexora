@@ -20,7 +20,7 @@ import EditPostModal from '../../Components/EditPostModal/EditPostModal';
 import DeletePostModal from '../../Components/EditPostModal/DeletePostModal';
 import PostMediaViewer from '../../Components/PostMedia/PostMediaViewer';
 import CommentSection from '../../Components/Comments/CommentSection';
-import { getNormalizedPostMedia, resolveMediaUrl } from '../../utils/mediaUtils';
+import { getNormalizedPostMedia, resolveMediaUrl, getPublicImagesBase } from '../../utils/mediaUtils';
 
 // Material-UI Icons
 import GridOnIcon from '@mui/icons-material/GridOn';
@@ -55,7 +55,7 @@ const Profile = () => {
     savedError = null,
   } = useSelector((state) => state.postReducer || {});
   const commentBuckets = useSelector((state) => state.commentReducer?.byPostId || {});
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || "http://localhost:5000/images/";
+  const serverPublic = getPublicImagesBase();
 
   const [profileUser, setProfileUser] = useState({});
   const [profilePosts, setProfilePosts] = useState([]);

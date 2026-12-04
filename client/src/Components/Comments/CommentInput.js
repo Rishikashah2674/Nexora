@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import SendIcon from '@mui/icons-material/Send';
 import CloseIcon from '@mui/icons-material/Close';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 export const MAX_COMMENT_LENGTH = 1000;
 
@@ -17,7 +18,7 @@ const CommentInput = ({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const textareaRef = useRef(null);
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const serverPublic = getPublicImagesBase();
 
   useEffect(() => {
     if (replyTarget && textareaRef.current) {

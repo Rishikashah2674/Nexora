@@ -1,5 +1,5 @@
 import React from 'react';
-import { resolveMediaUrl } from '../../utils/mediaUtils';
+import { resolveMediaUrl, getPublicImagesBase } from '../../utils/mediaUtils';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import ReplyIcon from '@mui/icons-material/Reply';
@@ -101,7 +101,7 @@ const NotificationItem = ({
   showControls = false,
   compact = false
 }) => {
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const serverPublic = getPublicImagesBase();
 
   const sender = notification.sender || {};
   const isSenderUnavailable = Boolean(sender.isUnavailable);

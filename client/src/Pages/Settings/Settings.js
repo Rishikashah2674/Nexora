@@ -24,12 +24,13 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import PersonAddOutlinedIcon from '@mui/icons-material/PersonAddOutlined';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 const Settings = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user, token } = useSelector((state) => state.authReducer.authData || {});
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const serverPublic = getPublicImagesBase();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);

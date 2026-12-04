@@ -21,6 +21,7 @@ import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
 import DeleteSweepOutlinedIcon from '@mui/icons-material/DeleteSweepOutlined';
 import PersonAddOutlinedIcon from '@mui/icons-material/PersonAddOutlined';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 const NOTIFICATIONS_PAGE_SIZE = 15;
 
@@ -53,7 +54,7 @@ const Notifications = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user, token } = useSelector((state) => state.authReducer.authData || {});
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const serverPublic = getPublicImagesBase();
 
   const {
     items = [],

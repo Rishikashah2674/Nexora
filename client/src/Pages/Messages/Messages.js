@@ -29,7 +29,8 @@ import {
   ALLOWED_IMAGE_MIME_TYPES,
   ALLOWED_IMAGE_EXTENSIONS,
   MAX_IMAGE_SIZE_BYTES,
-  formatFileSize
+  formatFileSize,
+getPublicImagesBase
 } from '../../utils/mediaUtils';
 
 import SearchIcon from '@mui/icons-material/Search';
@@ -93,7 +94,7 @@ const Messages = () => {
     typingByConversationId = {}
   } = useSelector((state) => state.messageReducer || {});
 
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const serverPublic = getPublicImagesBase();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);

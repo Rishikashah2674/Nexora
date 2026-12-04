@@ -22,6 +22,7 @@ import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import GppBadOutlinedIcon from '@mui/icons-material/GppBadOutlined';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 const STATUS_TABS = [
   { key: 'all', label: 'All Users' },
@@ -67,7 +68,7 @@ const formatDateTime = (dateStr) => {
 
 const AdminDashboard = () => {
   const { user } = useSelector((state) => state.authReducer.authData || {});
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const serverPublic = getPublicImagesBase();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);

@@ -6,7 +6,8 @@ import { cleanupUploadedMedia } from '../../api/UploadRequest';
 import {
   MAX_POST_IMAGES,
   formatFileSize,
-  validateSelectedMediaFiles
+  validateSelectedMediaFiles,
+getPublicImagesBase
 } from '../../utils/mediaUtils';
 import CloseIcon from '@mui/icons-material/Close';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
@@ -20,7 +21,7 @@ const CreatePostModal = ({ isOpen, onClose }) => {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.authReducer.authData || {});
   const uploading = useSelector((state) => state.postReducer.uploading);
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const serverPublic = getPublicImagesBase();
 
   // Selected items: Array<{ id, type: 'image' | 'video', file: File, previewUrl: string }>
   const [selectedMedia, setSelectedMedia] = useState([]);

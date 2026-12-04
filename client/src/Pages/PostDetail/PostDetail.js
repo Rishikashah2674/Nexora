@@ -12,7 +12,7 @@ import EditPostModal from '../../Components/EditPostModal/EditPostModal';
 import DeletePostModal from '../../Components/EditPostModal/DeletePostModal';
 import PostMediaViewer from '../../Components/PostMedia/PostMediaViewer';
 import CommentSection from '../../Components/Comments/CommentSection';
-import { getNormalizedPostMedia } from '../../utils/mediaUtils';
+import { getNormalizedPostMedia, getPublicImagesBase } from '../../utils/mediaUtils';
 import { getSinglePost, toggleBookmarkPost, toggleLikePost } from '../../actions/PostAction';
 
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -36,7 +36,7 @@ const PostDetail = () => {
   const { user } = useSelector((state) => state.authReducer.authData || {});
   const { currentPost, detailLoading, detailError } = useSelector((state) => state.postReducer);
   const commentBucket = useSelector((state) => state.commentReducer?.byPostId?.[currentPost?._id]);
-  const publicFolder = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const publicFolder = getPublicImagesBase();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);

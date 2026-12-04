@@ -8,6 +8,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 const SearchModal = ({ isOpen, onClose, mode = 'profile' }) => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -20,7 +21,7 @@ const SearchModal = ({ isOpen, onClose, mode = 'profile' }) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { user: currentUser } = useSelector((state) => state.authReducer.authData || {});
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || "http://localhost:5000/images/";
+  const serverPublic = getPublicImagesBase();
   const isMessageMode = mode === 'message';
 
   useEffect(() => {

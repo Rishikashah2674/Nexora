@@ -19,13 +19,14 @@ import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import MailIcon from '@mui/icons-material/Mail';
 import NotificationBell from '../Notifications/NotificationBell';
 import NexoraLogo from '../Brand/NexoraLogo';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 const Sidebar = ({ onOpenCreate, onOpenSearch, onOpenExplore }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useSelector((state) => state.authReducer.authData || {});
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || "http://localhost:5000/images/";
+  const serverPublic = getPublicImagesBase();
 
   const isHome = location.pathname === '/home' || location.pathname === '/';
   const isMessages = location.pathname.startsWith('/messages');

@@ -7,7 +7,7 @@ import EditPostModal from '../EditPostModal/EditPostModal';
 import DeletePostModal from '../EditPostModal/DeletePostModal';
 import PostMediaViewer from '../PostMedia/PostMediaViewer';
 import CommentSection from '../Comments/CommentSection';
-import { getNormalizedPostMedia } from '../../utils/mediaUtils';
+import { getNormalizedPostMedia, getPublicImagesBase } from '../../utils/mediaUtils';
 
 // Material-UI Icons
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
@@ -22,7 +22,7 @@ const Post = ({ data, onPostUpdated, onPostDeleted }) => {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.authReducer.authData || {});
   const commentBucket = useSelector((state) => state.commentReducer?.byPostId?.[data._id]);
-  const publicFolder = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const publicFolder = getPublicImagesBase();
 
   const [likePending, setLikePending] = useState(false);
   const [bookmarkPending, setBookmarkPending] = useState(false);

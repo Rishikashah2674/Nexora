@@ -8,7 +8,7 @@ import {
   removeStory
 } from '../../actions/StoryAction';
 import { getStoryViewers } from '../../api/StoryRequest';
-import { resolveMediaUrl } from '../../utils/mediaUtils';
+import { resolveMediaUrl, getPublicImagesBase } from '../../utils/mediaUtils';
 import CreateStoryModal from './CreateStoryModal';
 
 import AddIcon from '@mui/icons-material/Add';
@@ -38,7 +38,7 @@ const Stories = () => {
   const { user } = useSelector((state) => state.authReducer.authData || {});
   const storyState = useSelector((state) => state.storyReducer || {});
   const rawGroups = Array.isArray(storyState.groups) ? storyState.groups : [];
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const serverPublic = getPublicImagesBase();
 
   const [createStoryOpen, setCreateStoryOpen] = useState(false);
   const [viewerPos, setViewerPos] = useState(null); // { groupIndex, storyIndex }

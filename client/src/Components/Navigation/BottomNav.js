@@ -9,11 +9,12 @@ import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined';
 import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 const BottomNav = ({ onOpenCreate, onOpenSearch, onOpenExplore }) => {
   const location = useLocation();
   const { user } = useSelector((state) => state.authReducer.authData || {});
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || "http://localhost:5000/images/";
+  const serverPublic = getPublicImagesBase();
 
   const isHome = location.pathname === '/home' || location.pathname === '/';
   const isProfile = user && location.pathname === `/profile/${user._id}`;

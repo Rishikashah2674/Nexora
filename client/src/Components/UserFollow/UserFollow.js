@@ -3,6 +3,7 @@ import './UserFollow.css';
 import { useDispatch, useSelector } from 'react-redux';
 import { followUser, unFollowUser } from '../../actions/UserAction';
 import { Link } from 'react-router-dom';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 const UserFollow = ({ person }) => {
   const dispatch = useDispatch();
@@ -21,7 +22,7 @@ const UserFollow = ({ person }) => {
     setRequested(Boolean(person.hasRequestedFollow));
   }, [person?._id, person?.followers, person?.hasRequestedFollow, user?._id, user?.following]);
 
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || "http://localhost:5000/images/";
+  const serverPublic = getPublicImagesBase();
 
   const handleFollow = async (e) => {
     e.preventDefault();

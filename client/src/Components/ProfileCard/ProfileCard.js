@@ -2,13 +2,14 @@ import React from 'react'
 import './ProfileCard.css';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 
 const ProfileCard = ({ location }) => {
 
     const { user } = useSelector((state) => state.authReducer.authData);
     const posts = useSelector((state) => state.postReducer.posts) || [];
-    const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || "http://localhost:5000/images/";
+    const serverPublic = getPublicImagesBase();
 
 
 

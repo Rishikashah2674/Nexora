@@ -8,7 +8,8 @@ import {
 import { publishStory } from '../../actions/StoryAction';
 import {
   formatFileSize,
-  validateSelectedMediaFiles
+  validateSelectedMediaFiles,
+getPublicImagesBase
 } from '../../utils/mediaUtils';
 import CloseIcon from '@mui/icons-material/Close';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
@@ -22,7 +23,7 @@ const CreateStoryModal = ({ isOpen, onClose, onCreated }) => {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.authReducer.authData || {});
   const storyUploading = useSelector((state) => state.storyReducer?.uploading);
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || 'http://localhost:5000/images/';
+  const serverPublic = getPublicImagesBase();
 
   const [selectedItem, setSelectedItem] = useState(null); // { type: 'image'|'video', file, previewUrl }
   const [caption, setCaption] = useState('');

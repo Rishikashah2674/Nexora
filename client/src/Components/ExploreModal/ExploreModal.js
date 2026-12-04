@@ -4,11 +4,12 @@ import { useSelector } from 'react-redux';
 import CloseIcon from '@mui/icons-material/Close';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import ChatBubbleIcon from '@mui/icons-material/ChatBubble';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 const ExploreModal = ({ isOpen, onClose }) => {
   const posts = useSelector((state) => state.postReducer.posts || []);
   const [selectedPost, setSelectedPost] = useState(null);
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || "http://localhost:5000/images/";
+  const serverPublic = getPublicImagesBase();
 
   if (!isOpen) return null;
 

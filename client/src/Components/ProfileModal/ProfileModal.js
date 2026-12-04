@@ -9,6 +9,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import CameraAltOutlinedIcon from '@mui/icons-material/CameraAltOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import { getPublicImagesBase } from '../../utils/mediaUtils';
 
 const RESERVED_SET = new Set([
   'admin', 'administrator', 'nexora', 'root', 'settings',
@@ -31,7 +32,7 @@ function ProfileModal({ modalOpened, setModalOpened, data, onUpdateSuccess }) {
   const dispatch = useDispatch();
   const param = useParams();
   const { user } = useSelector((state) => state.authReducer.authData || {});
-  const serverPublic = process.env.REACT_APP_PUBLIC_FOLDER || "http://localhost:5000/images/";
+  const serverPublic = getPublicImagesBase();
 
   const checkTimeoutRef = useRef(null);
 
