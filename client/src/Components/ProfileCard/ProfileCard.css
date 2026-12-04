@@ -1,0 +1,109 @@
+.ProfileCard {
+  border-radius: var(--nex-radius-lg);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  gap: 12px;
+  background: var(--nex-bg-surface);
+  border: 1px solid var(--nex-border);
+  overflow: hidden;
+}
+
+.ProfileImages {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ProfileImages > img:nth-of-type(1) {
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+}
+
+.ProfileImages > img:nth-of-type(2) {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  position: absolute;
+  bottom: -35px;
+  border: 3px solid var(--nex-bg-surface);
+  object-fit: cover;
+  background-color: var(--nex-bg-surface-elevated);
+}
+
+.ProfileName {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 38px;
+  gap: 4px;
+}
+
+.ProfileName > span:nth-of-type(1) {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--nex-text-primary);
+}
+
+.ProfileName > span:nth-of-type(2) {
+  font-size: 13px;
+  color: var(--nex-text-secondary);
+}
+
+.followStatus {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.followStatus > hr {
+  width: 90%;
+  border: none;
+  border-top: 1px solid var(--nex-border-subtle);
+}
+
+.followStatus > div {
+  display: flex;
+  gap: 1rem;
+  width: 85%;
+  justify-content: space-around;
+  align-items: center;
+}
+
+.follow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.follow > :nth-of-type(1) {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--nex-text-primary);
+}
+
+.follow > :nth-of-type(2) {
+  color: var(--nex-text-secondary);
+  font-size: 12px;
+}
+
+.vl {
+  border-left: 1px solid var(--nex-border-subtle);
+  height: 36px;
+}
+
+.ProfileCard > span {
+  font-weight: 600;
+  color: var(--nex-secondary);
+  align-self: center;
+  margin-bottom: 14px;
+  cursor: pointer;
+  font-size: 13.5px;
+}

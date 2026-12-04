@@ -1,0 +1,6 @@
+.PostSide {
+  width: 100%;
+  max-width: var(--max-feed-width);
+  display: flex;
+  flex-direction: column;
+}

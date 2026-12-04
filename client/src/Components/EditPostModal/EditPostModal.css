@@ -1,0 +1,336 @@
+.epm-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(4, 5, 8, 0.8);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1060;
+  padding: 16px;
+}
+
+.epm-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  background-color: var(--nex-bg-surface);
+  border: 1px solid var(--nex-border-strong);
+  border-radius: var(--nex-radius-lg);
+  box-shadow: var(--nex-shadow-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.epm-header {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--nex-border);
+}
+
+.epm-close-btn {
+  color: var(--nex-text-secondary);
+  padding: 6px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.epm-close-btn:hover:not(:disabled) {
+  background-color: var(--nex-primary-light);
+  color: var(--nex-secondary);
+}
+
+.epm-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--nex-text-primary);
+}
+
+.epm-save-btn {
+  padding: 7px 15px;
+  font-size: 13px;
+}
+
+.epm-form {
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+}
+
+.epm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.epm-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--nex-text-secondary);
+}
+
+.epm-textarea {
+  width: 100%;
+  border: 1px solid var(--nex-border);
+  border-radius: var(--nex-radius-md);
+  background-color: var(--nex-bg-canvas);
+  padding: 12px 14px;
+  font-family: inherit;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--nex-text-primary);
+  resize: vertical;
+  outline: none;
+  min-height: 96px;
+}
+
+.epm-textarea:focus {
+  border-color: var(--nex-primary);
+  background-color: var(--nex-bg-surface-elevated);
+  box-shadow: 0 0 0 3px var(--nex-primary-glow);
+}
+
+.epm-char-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.epm-char-count {
+  font-size: 12px;
+  color: var(--nex-text-muted);
+}
+
+.epm-char-count.near-limit {
+  color: var(--nex-warning);
+  font-weight: 700;
+}
+
+.epm-media-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.epm-media-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.epm-media-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.epm-media-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: var(--nex-radius-sm);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--nex-secondary);
+  background-color: var(--nex-primary-light);
+  cursor: pointer;
+}
+
+.epm-media-btn.danger {
+  color: var(--nex-destructive);
+  background-color: var(--nex-destructive-light);
+}
+
+.epm-preview-wrap {
+  border-radius: var(--nex-radius-md);
+  overflow: hidden;
+  border: 1px solid var(--nex-border);
+  background-color: #050609;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.epm-preview-img {
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  display: block;
+}
+
+.epm-no-media {
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--nex-text-secondary);
+  background-color: var(--nex-bg-canvas);
+  border: 1px dashed var(--nex-border-strong);
+  border-radius: var(--nex-radius-md);
+}
+
+.epm-error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--nex-radius-md);
+  background-color: var(--nex-destructive-light);
+  color: var(--nex-destructive);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Delete confirmation modal */
+.dpm-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: var(--nex-bg-surface);
+  border: 1px solid var(--nex-border-strong);
+  border-radius: var(--nex-radius-lg);
+  box-shadow: var(--nex-shadow-lg);
+  overflow: hidden;
+}
+
+.dpm-body {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dpm-text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--nex-text-secondary);
+}
+
+.dpm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.dpm-delete-btn {
+  background-color: var(--nex-destructive-solid);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 13.5px;
+  padding: 8px 18px;
+  border-radius: var(--nex-radius-md);
+}
+
+.dpm-delete-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Module 2.4: Multi-image grid, video preview & upload progress */
+.epm-multi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+  gap: 8px;
+  padding: 10px;
+  background-color: var(--nex-bg-canvas);
+  border: 1px solid var(--nex-border);
+  border-radius: var(--nex-radius-md);
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.epm-multi-grid.count-1 {
+  grid-template-columns: 1fr;
+}
+
+.epm-grid-tile {
+  position: relative;
+  border-radius: var(--nex-radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--nex-border);
+  background-color: #050609;
+}
+
+.epm-grid-tile img {
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+  display: block;
+}
+
+.epm-multi-grid.count-1 .epm-grid-tile img {
+  height: auto;
+  max-height: 230px;
+  object-fit: contain;
+}
+
+.epm-tile-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: rgba(6, 7, 10, 0.82);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.epm-tile-badge {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background-color: rgba(6, 7, 10, 0.82);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.epm-preview-video {
+  width: 100%;
+  max-height: 260px;
+  background-color: #050609;
+  display: block;
+}
+
+.epm-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.epm-progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--nex-text-secondary);
+}
+
+.epm-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--nex-border);
+  overflow: hidden;
+}
+
+.epm-progress-fill {
+  height: 100%;
+  background: var(--nex-gradient-ribbon);
+  transition: width 0.15s ease;
+}

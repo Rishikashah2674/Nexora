@@ -1,0 +1,49 @@
+.share-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(4, 5, 8, 0.8);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+  animation: fadeIn 0.15s ease;
+}
+
+.share-modal-card {
+  width: 100%;
+  max-width: 600px;
+  background-color: var(--nex-bg-surface);
+  border: 1px solid var(--nex-border-strong);
+  border-radius: var(--nex-radius-lg);
+  box-shadow: var(--nex-shadow-lg);
+  overflow: hidden;
+}
+
+.share-modal-header {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--nex-border-subtle);
+}
+
+.sm-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--nex-text-primary);
+}
+
+.sm-close-btn {
+  color: var(--nex-text-secondary);
+}
+
+.sm-close-btn:hover {
+  color: var(--nex-text-primary);
+}
+
+.share-modal-body {
+  padding: 16px;
+}

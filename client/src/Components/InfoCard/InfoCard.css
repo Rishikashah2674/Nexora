@@ -1,0 +1,59 @@
+.InfoCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background-color: var(--nex-bg-surface);
+  border: 1px solid var(--nex-border);
+  padding: 16px;
+  border-radius: var(--nex-radius-lg);
+  width: 100%;
+}
+
+.infoHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--nex-border-subtle);
+  padding-bottom: 10px;
+}
+
+.infoHead h4 {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--nex-text-primary);
+}
+
+.infoHead > div {
+  color: var(--nex-text-secondary);
+}
+
+.infoHead > div:hover {
+  cursor: pointer;
+  color: var(--nex-secondary);
+}
+
+.info {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--nex-text-secondary);
+}
+
+.logout-button {
+  margin-top: 16px;
+  align-self: flex-start;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--nex-radius-md);
+  background-color: var(--nex-bg-surface-elevated);
+  border: 1px solid var(--nex-border);
+  color: var(--nex-text-primary);
+  transition: all 0.15s ease;
+}
+
+.logout-button:hover {
+  background-color: var(--nex-destructive-light);
+  border-color: rgba(251, 113, 133, 0.35);
+  color: var(--nex-destructive);
+}
