@@ -15,12 +15,27 @@ const conversationTypingMap = new Map();
 export const getUserRoom = (userId) => `user:${String(userId)}`;
 export const getConversationRoom = (conversationId) => `conv:${String(conversationId)}`;
 
+export const normalizeOriginUrl = (url) => {
+    if (!url || typeof url !== 'string') return '';
+    return url.trim().replace(/\/+$/, '');
+};
+
 export const getAllowedCorsOrigins = () => {
-    const raw = process.env.CLIENT_URL || process.env.CORS_ORIGIN || 'http://localhost:3000';
-    return raw
+    const combined = [process.env.CLIENT_URL, process.env.CORS_ORIGIN]
+        .filter((val) => typeof val === 'string' && val.trim())
+        .join(',');
+    const origins = combined
         .split(',')
-        .map((s) => s.trim())
+        .map(normalizeOriginUrl)
         .filter(Boolean);
+    const unique = [...new Set(origins)];
+    return unique.length > 0 ? unique : ['http://localhost:3000'];
+};
+
+export const isOriginAllowed = (origin) => {
+    if (!origin) return true;
+    const normalized = normalizeOriginUrl(origin);
+    return getAllowedCorsOrigins().includes(normalized);
 };
 
 export const isUserOnline = (userId) => {
@@ -606,10 +621,15 @@ export const handleAuthenticatedConnection = (socket) => {
 };
 
 export const initSocketServer = (httpServer) => {
-    const allowedOrigins = getAllowedCorsOrigins();
     const io = new Server(httpServer, {
+        transports: ['websocket', 'polling'],
         cors: {
-            origin: allowedOrigins,
+            origin: (origin, callback) => {
+                if (isOriginAllowed(origin)) {
+                    return callback(null, true);
+                }
+                return callback(new Error('Origin not allowed by CORS'));
+            },
             methods: ['GET', 'POST', 'PUT', 'DELETE'],
             credentials: true
         }

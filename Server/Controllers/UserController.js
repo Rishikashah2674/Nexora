@@ -75,6 +75,18 @@ export const checkUsername = async (req, res) => {
 
     const cleanUsername = validation.username;
 
+    const isDbOrMockReady =
+        mongoose.connection?.readyState === 1 ||
+        UserModel.findOne !== mongoose.Model.findOne;
+
+    if (!isDbOrMockReady) {
+        return res.status(503).json({
+            available: false,
+            reason: 'service_unavailable',
+            message: 'Database connection is unavailable. Please try again shortly.'
+        });
+    }
+
     try {
         const query = { username: cleanUsername };
         if (excludeUserId) {
