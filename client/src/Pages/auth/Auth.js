@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { logIn, signUp, clearAuthError } from '../../actions/AuthAction.js';
 import { checkUsername } from '../../api/UserRequest.js';
+import { checkServerHealth } from '../../api/AuthRequest.js';
 import { validateEmail, validatePassword } from '../../utils/validation.js';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
@@ -38,8 +39,18 @@ const Auth = () => {
   const [confirmPass, setConfirmPass] = useState(true);
   const [validationError, setValidationError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [usernameStatus, setUsernameStatus] = useState('idle'); // 'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'reserved'
+  const [usernameStatus, setUsernameStatus] = useState('idle'); // 'idle' | 'checking' | 'available' | 'taken' | 'invalid' | 'reserved' | 'unavailable'
   const [usernameFeedback, setUsernameFeedback] = useState('');
+  const [usernameRetryNonce, setUsernameRetryNonce] = useState(0);
+
+  // Pre-warm backend server (handles Render free-tier sleep) when auth page loads
+  useEffect(() => {
+    try {
+      Promise.resolve(checkServerHealth()).catch(() => null);
+    } catch (_err) {
+      // ignore in non-browser/mocked tests
+    }
+  }, []);
 
   // Real-time debounced username availability validation (Module 1.1)
   useEffect(() => {
@@ -91,21 +102,32 @@ const Auth = () => {
         }
       } catch (err) {
         if (!active) return;
-        const isTransient = !err?.response || err?.code === 'ECONNABORTED' || err?.response?.status >= 500;
-        if (isTransient && attempt === 1) {
+        const status = err?.response?.status;
+        const isTransient = !err?.response || err?.code === 'ECONNABORTED' || status >= 500;
+        if (isTransient && attempt < 3) {
           setUsernameStatus('checking');
-          setUsernameFeedback('Waking up server to verify username...');
+          setUsernameFeedback(
+            attempt === 1
+              ? 'Server is waking up... retrying username check'
+              : 'Still connecting to server... final retry in progress'
+          );
           retryTimer = setTimeout(() => {
-            if (active) verifyUsername(2);
-          }, 1500);
+            if (active) verifyUsername(attempt + 1);
+          }, attempt === 1 ? 1500 : 3000);
           return;
         }
-        setUsernameStatus('unverified');
+        setUsernameStatus('unavailable');
         const detail = err?.response?.data?.message;
-        setUsernameFeedback(
-          detail ||
-            'Could not reach server to verify availability right now — you can still submit to complete signup.'
-        );
+        if (status === 503 && detail) {
+          setUsernameFeedback(detail);
+        } else if (err?.code === 'ECONNABORTED') {
+          setUsernameFeedback('Username check timed out while backend was starting. Click Retry check.');
+        } else {
+          setUsernameFeedback(
+            detail ||
+              'Unable to reach server to verify username availability. Please check your connection and retry.'
+          );
+        }
       }
     };
 
@@ -116,7 +138,7 @@ const Auth = () => {
       clearTimeout(timer);
       if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [data.username, isSignUp]);
+  }, [data.username, isSignUp, usernameRetryNonce]);
 
   const emailValidation = isSignUp && data.email ? validateEmail(data.email) : { valid: true };
   const passwordValidation = isSignUp
@@ -132,9 +154,15 @@ const Auth = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (loading) return;
     setValidationError('');
 
     if (isSignUp) {
+      if (!data.firstname.trim() || !data.lastname.trim()) {
+        setValidationError('First name and last name are required.');
+        return;
+      }
+
       const emailCheck = validateEmail(data.email);
       if (!emailCheck.valid) {
         setValidationError(emailCheck.message);
@@ -151,11 +179,16 @@ const Auth = () => {
         setConfirmPass(false);
         return;
       }
-      if (usernameStatus !== 'available' && usernameStatus !== 'unverified') {
+      if (usernameStatus !== 'available') {
+        setValidationError('Please wait until your username availability is verified.');
         return;
       }
       dispatch(signUp(data));
     } else {
+      if (!data.email.trim() || !data.password) {
+        setValidationError('Please enter your email or username and password.');
+        return;
+      }
       dispatch(logIn(data));
     }
   };
@@ -179,17 +212,17 @@ const Auth = () => {
 
   const isFormValid = isSignUp
     ? Boolean(
-        data.email &&
+        data.email.trim() &&
         emailValidation.valid &&
         data.password &&
         passwordValidation.valid &&
-        data.firstname &&
-        data.lastname &&
+        data.firstname.trim() &&
+        data.lastname.trim() &&
         data.confirmpass &&
-        data.username &&
-        (usernameStatus === 'available' || usernameStatus === 'unverified')
+        data.username.trim() &&
+        usernameStatus === 'available'
       )
-    : Boolean(data.email && data.password);
+    : Boolean(data.email.trim() && data.password);
 
   return (
     <div className="nex-auth-container">
@@ -303,7 +336,7 @@ const Auth = () => {
                         <span className={`username-status-badge ${usernameStatus}`}>
                           {usernameStatus === 'checking' && 'Checking...'}
                           {usernameStatus === 'available' && '✓ Available'}
-                          {usernameStatus === 'unverified' && '⚠ Server Offline / Waking'}
+                          {usernameStatus === 'unavailable' && '⚠ Server Unavailable'}
                           {usernameStatus === 'taken' && '✕ Taken'}
                           {usernameStatus === 'invalid' && '✕ Invalid'}
                           {usernameStatus === 'reserved' && '✕ Reserved'}
@@ -319,7 +352,10 @@ const Auth = () => {
                         className={`nex-auth-input with-prefix ${usernameStatus}`}
                         value={data.username}
                         onChange={(e) => {
-                          setData({ ...data, username: e.target.value.toLowerCase().trim() });
+                          setData({
+                            ...data,
+                            username: e.target.value.toLowerCase().trim().replace(/^@+/, '')
+                          });
                           if (validationError) setValidationError('');
                           if (error) dispatch(clearAuthError());
                         }}
@@ -328,9 +364,20 @@ const Auth = () => {
                       />
                     </div>
                     {usernameFeedback && (
-                      <span className={`username-feedback-text ${usernameStatus}`}>
-                        {usernameFeedback}
-                      </span>
+                      <div className="username-feedback-row">
+                        <span className={`username-feedback-text ${usernameStatus}`}>
+                          {usernameFeedback}
+                        </span>
+                        {usernameStatus === 'unavailable' && (
+                          <button
+                            type="button"
+                            className="username-retry-btn"
+                            onClick={() => setUsernameRetryNonce((n) => n + 1)}
+                          >
+                            Retry check
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 </>

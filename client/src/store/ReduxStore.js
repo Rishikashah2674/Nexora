@@ -22,7 +22,17 @@ function loadFromLocalStorage() {
     try {
         const serializedStore = window.localStorage.getItem('store');
         if (serializedStore === null) return undefined;
-        return JSON.parse(serializedStore);
+        const parsed = JSON.parse(serializedStore);
+        if (parsed && parsed.authReducer) {
+            parsed.authReducer = {
+                ...parsed.authReducer,
+                loading: false,
+                updateLoadng: false,
+                error: false,
+                errorMessage: ''
+            };
+        }
+        return parsed;
     } catch (e) {
         console.log(e);
         return undefined;

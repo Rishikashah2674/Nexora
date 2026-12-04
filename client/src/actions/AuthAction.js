@@ -1,14 +1,18 @@
 import * as AuthApi from '../api/AuthRequest.js';
 
 const extractErrorMessage = (error, fallback) => {
+    const status = error?.response?.status;
     const data = error?.response?.data;
-    if (data && typeof data.message === 'string') return data.message;
+    if (status === 503) {
+        return data?.message || 'Database service is temporarily unavailable. Please try again in a moment.';
+    }
+    if (data && typeof data.message === 'string' && data.message.trim()) return data.message;
     if (typeof data === 'string' && data.trim()) return data;
     if (error?.code === 'ECONNABORTED') {
-        return 'Server request timed out. The backend may still be starting up — please try again.';
+        return 'Request timed out while waiting for the server. Please try again.';
     }
     if (!error?.response) {
-        return 'Unable to reach the Nexora server. Check your backend connection and CORS configuration.';
+        return 'Cannot reach the Nexora backend server. Please wait if the server is waking up, or verify backend URL and CORS settings.';
     }
     return fallback;
 };
@@ -16,28 +20,43 @@ const extractErrorMessage = (error, fallback) => {
 export const logIn = (formData) => async (dispatch) => {
     dispatch({ type: 'AUTH_START' });
     try {
-        const { data } = await AuthApi.logIn(formData);
+        const payload = {
+            ...formData,
+            email: typeof formData?.email === 'string' ? formData.email.trim() : ''
+        };
+        const { data } = await AuthApi.logIn(payload);
         dispatch({ type: 'AUTH_SUCCESS', data: data });
+        return data;
     } catch (error) {
         const errorMessage = extractErrorMessage(
             error,
-            'Invalid credentials or account unavailable. Please try again.'
+            'Invalid email, username, or password.'
         );
         dispatch({ type: 'AUTH_FAIL', errorMessage });
+        return null;
     }
 };
 
 export const signUp = (formData) => async (dispatch) => {
     dispatch({ type: 'AUTH_START' });
     try {
-        const { data } = await AuthApi.signUp(formData);
+        const payload = {
+            ...formData,
+            firstname: typeof formData?.firstname === 'string' ? formData.firstname.trim() : '',
+            lastname: typeof formData?.lastname === 'string' ? formData.lastname.trim() : '',
+            username: typeof formData?.username === 'string' ? formData.username.trim().toLowerCase().replace(/^@+/, '') : '',
+            email: typeof formData?.email === 'string' ? formData.email.trim().toLowerCase() : ''
+        };
+        const { data } = await AuthApi.signUp(payload);
         dispatch({ type: 'AUTH_SUCCESS', data: data });
+        return data;
     } catch (error) {
         const errorMessage = extractErrorMessage(
             error,
             'Registration failed. Please verify your details and try again.'
         );
         dispatch({ type: 'AUTH_FAIL', errorMessage });
+        return null;
     }
 };
 

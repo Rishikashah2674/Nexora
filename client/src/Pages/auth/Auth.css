@@ -254,7 +254,7 @@
   color: var(--nex-success);
 }
 
-.username-status-badge.unverified {
+.username-status-badge.unavailable {
   background-color: rgba(245, 158, 11, 0.14);
   color: #f59e0b;
 }
@@ -316,7 +316,32 @@
   color: var(--nex-secondary);
 }
 
-.username-feedback-text.unverified {
+.username-feedback-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.username-retry-btn {
+  background: transparent;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #f59e0b;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.username-retry-btn:hover {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+.username-feedback-text.unavailable {
   color: #f59e0b;
 }
 
