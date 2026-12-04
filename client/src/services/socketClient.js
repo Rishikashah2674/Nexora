@@ -5,7 +5,9 @@ import {
     abortAllInFlightChatUploads
 } from '../actions/MessageAction';
 
-const SOCKET_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+const rawSocketUrl = (process.env.REACT_APP_API_URL || '').trim().replace(/\/+$/, '');
+const SOCKET_URL =
+    rawSocketUrl || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5000');
 
 let socketInstance = null;
 let activeToken = null;
@@ -238,6 +240,7 @@ export const connectSocket = ({ token, userId, dispatch, getState, socketFactory
 
     socketInstance = socketFactory(SOCKET_URL, {
         auth: { token },
+        transports: ['websocket', 'polling'],
         autoConnect: true,
         reconnection: true,
         reconnectionAttempts: Infinity,

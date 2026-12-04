@@ -1,10 +1,12 @@
 import axios from 'axios';
 
-const baseURL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+const rawApiUrl = (process.env.REACT_APP_API_URL || '').trim().replace(/\/+$/, '');
+const baseURL =
+    rawApiUrl || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5000');
 
 const API = axios.create({
     baseURL,
-    timeout: 15000,
+    timeout: 45000,
 });
 
 // Helper to safely extract token from localStorage (profile or Redux persisted store)

@@ -9,20 +9,34 @@ export const ALLOWED_VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/webm']);
 export const ALLOWED_VIDEO_EXTENSIONS = /\.(mp4|webm)$/i;
 
 export const getMediaBaseUrls = () => {
+    const rawPublicFolder =
+        typeof process !== 'undefined' && process.env?.REACT_APP_PUBLIC_FOLDER
+            ? process.env.REACT_APP_PUBLIC_FOLDER.trim()
+            : '';
+    const rawApiUrl =
+        typeof process !== 'undefined' && process.env?.REACT_APP_API_URL
+            ? process.env.REACT_APP_API_URL.trim().replace(/\/+$/, '')
+            : '';
+    const isProd = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production';
+
     const rawImagesBase =
-        (typeof process !== 'undefined' && process.env?.REACT_APP_PUBLIC_FOLDER) ||
-        'http://localhost:5000/images/';
+        rawPublicFolder ||
+        (rawApiUrl ? `${rawApiUrl}/images/` : isProd ? '/images/' : 'http://localhost:5000/images/');
     const imagesBase = rawImagesBase.endsWith('/') ? rawImagesBase : `${rawImagesBase}/`;
 
     let videosBase;
     if (/\/images\/?$/i.test(imagesBase)) {
         videosBase = imagesBase.replace(/\/images\/?$/i, '/videos/');
+    } else if (rawApiUrl) {
+        videosBase = `${rawApiUrl}/videos/`;
     } else {
-        videosBase = 'http://localhost:5000/videos/';
+        videosBase = isProd ? '/videos/' : 'http://localhost:5000/videos/';
     }
 
     return { imagesBase, videosBase };
 };
+
+export const getPublicImagesBase = () => getMediaBaseUrls().imagesBase;
 
 export const resolveMediaUrl = (itemOrFilename, explicitType = null, mediaTokenOverride = null) => {
     if (!itemOrFilename) return '';
