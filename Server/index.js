@@ -133,12 +133,21 @@ if (!process.env.MONGO_DB) {
     process.exit(1);
 }
 
-mongoose.connect(process.env.MONGO_DB, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true
-}).then(() => {
-    httpServer.listen(PORT, () => console.log(`listening at ${PORT}`));
-}).catch((error) => {
-    console.error('MongoDB connection error:', error?.message || error);
-    process.exit(1);
+const connectWithRetry = async () => {
+    try {
+        await mongoose.connect(process.env.MONGO_DB, {
+            useNewUrlParser: true,
+            useUnifiedTopology: true,
+            serverSelectionTimeoutMS: 10000
+        });
+        console.log('MongoDB connected');
+    } catch (error) {
+        console.error('MongoDB connection error (retrying in 10s):', error?.message || error);
+        setTimeout(connectWithRetry, 10000);
+    }
+};
+
+httpServer.listen(PORT, () => {
+    console.log(`listening at ${PORT}`);
+    connectWithRetry();
 });
