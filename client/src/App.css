@@ -1,0 +1,432 @@
+/* ==========================================================================
+   NEXORA PREMIUM BLACK DESIGN SYSTEM
+   Color palette derived directly from the official Nexora brand mark:
+   - Obsidian Black Canvas & Fold (#06070A / #0D1017)
+   - Deep Cobalt Shadow (#192FA8)
+   - Electric Royal Blue Primary (#2963F7)
+   - Bright Azure Highlight (#44A8FC)
+   - Crisp Pure White Wordmark (#F5F7FA / #FBFBFB)
+   ========================================================================== */
+
+:root {
+  /* Brand Colors (Logo-Derived) */
+  --nex-primary: #2963F7;             /* Electric Royal Blue (Logo Core) */
+  --nex-primary-hover: #3D75FF;       /* Crisp Interactive Blue */
+  --nex-primary-deep: #192FA8;        /* Deep Cobalt Shadow */
+  --nex-primary-light: rgba(41, 99, 247, 0.14);
+  --nex-primary-glow: rgba(41, 99, 247, 0.24);
+
+  --nex-secondary: #44A8FC;           /* Bright Azure (Logo Highlight) */
+  --nex-secondary-hover: #64B8FD;     /* Light Azure Hover */
+  --nex-secondary-light: rgba(68, 168, 252, 0.12);
+  --nex-secondary-glow: rgba(68, 168, 252, 0.22);
+
+  /* High-contrast CTA gradient (preserves #FFFFFF text contrast) */
+  --nex-gradient-primary: linear-gradient(135deg, #2963F7 0%, #192FA8 100%);
+  /* Full ribbon accent gradient for thin borders, rings, and progress tracks */
+  --nex-gradient-ribbon: linear-gradient(135deg, #44A8FC 0%, #2963F7 55%, #192FA8 100%);
+  --nex-gradient-subtle: linear-gradient(135deg, rgba(41, 99, 247, 0.08) 0%, rgba(68, 168, 252, 0.05) 100%);
+  --nex-gradient-dark: linear-gradient(180deg, #0D1017 0%, #06070A 100%);
+
+  /* Premium Black Theme Palette (Default & Unified) */
+  --nex-bg-canvas: #06070A;           /* Deep Obsidian Canvas */
+  --nex-bg-surface: #0D1017;          /* Primary Dark Charcoal Card Surface */
+  --nex-bg-surface-elevated: #141923; /* Elevated Panel / Hover Surface */
+  --nex-bg-surface-hover: #1A2130;    /* Interactive Hover State */
+  --nex-border: #1F2636;              /* Refined Charcoal Border */
+  --nex-border-subtle: #151A26;       /* Subtle Inner Divider */
+  --nex-border-strong: #2C364D;       /* Emphasized Outline */
+
+  --nex-text-primary: #F5F7FA;        /* Crisp Wordmark White */
+  --nex-text-secondary: #A1ACBF;      /* Muted Cool Grey */
+  --nex-text-muted: #67728A;          /* Subtle Metadata Grey */
+
+  /* Dark Palette Mirror Variables */
+  --nex-dark-canvas: #06070A;
+  --nex-dark-surface: #0D1017;
+  --nex-dark-surface-elevated: #141923;
+  --nex-dark-border: #1F2636;
+  --nex-dark-border-subtle: #151A26;
+  --nex-dark-text-primary: #F5F7FA;
+  --nex-dark-text-secondary: #A1ACBF;
+  --nex-dark-text-muted: #67728A;
+
+  /* Dark-Mode Semantic Feedback Colors */
+  --nex-success: #34D399;
+  --nex-success-solid: #10B981;
+  --nex-success-light: rgba(16, 185, 129, 0.14);
+  --nex-warning: #FBBF24;
+  --nex-warning-solid: #F59E0B;
+  --nex-warning-light: rgba(245, 158, 11, 0.14);
+  --nex-destructive: #FB7185;
+  --nex-destructive-solid: #EF4444;
+  --nex-destructive-light: rgba(244, 63, 94, 0.14);
+
+  /* Typography */
+  --nex-font: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --nex-font-display: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Border Radii */
+  --nex-radius-xs: 4px;
+  --nex-radius-sm: 8px;
+  --nex-radius-md: 12px;
+  --nex-radius-lg: 16px;
+  --nex-radius-xl: 22px;
+  --nex-radius-full: 9999px;
+
+  /* Dark Elevation Shadows */
+  --nex-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --nex-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.48);
+  --nex-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.56);
+  --nex-shadow-lg: 0 20px 44px -8px rgba(0, 0, 0, 0.72);
+  --nex-shadow-glow: 0 4px 18px rgba(41, 99, 247, 0.22);
+
+  /* Layout Constants */
+  --sidebar-width: 248px;
+  --sidebar-collapsed: 78px;
+  --max-feed-width: 650px;
+
+  /* =========================================================================
+     Unified Component Token Aliases
+     ========================================================================= */
+  --nex-card-bg: var(--nex-bg-surface);
+  --nex-card-border: var(--nex-border);
+  --bg-primary: var(--nex-bg-surface);
+  --bg-secondary: var(--nex-bg-canvas);
+  --border-color: var(--nex-border);
+  --border-light: var(--nex-border-subtle);
+  --text-primary: var(--nex-text-primary);
+  --text-secondary: var(--nex-text-secondary);
+  --text-tertiary: var(--nex-text-muted);
+
+  --ig-blue: var(--nex-secondary);
+  --ig-blue-hover: var(--nex-secondary-hover);
+  --ig-blue-light: var(--nex-primary-light);
+  --ig-red: var(--nex-destructive);
+  --ig-gradient: var(--nex-gradient-ribbon);
+  --radius-sm: var(--nex-radius-sm);
+  --radius-md: var(--nex-radius-md);
+  --radius-lg: var(--nex-radius-lg);
+  --radius-full: var(--nex-radius-full);
+  --shadow-sm: var(--nex-shadow-sm);
+  --shadow-md: var(--nex-shadow-md);
+  --shadow-lg: var(--nex-shadow-lg);
+  --font-family: var(--nex-font);
+  --font-logo: var(--nex-font-display);
+
+  color-scheme: dark;
+}
+
+/* Explicit dark theme hook compatibility */
+[data-theme="dark"],
+.dark-theme {
+  --nex-bg-canvas: var(--nex-dark-canvas);
+  --nex-bg-surface: var(--nex-dark-surface);
+  --nex-bg-surface-elevated: var(--nex-dark-surface-elevated);
+  --nex-border: var(--nex-dark-border);
+  --nex-border-subtle: var(--nex-dark-border-subtle);
+  --nex-text-primary: var(--nex-dark-text-primary);
+  --nex-text-secondary: var(--nex-dark-text-secondary);
+  --nex-text-muted: var(--nex-dark-text-muted);
+}
+
+/* ==========================================================================
+   Base Elements & Global Resets
+   ========================================================================== */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  background-color: var(--nex-bg-canvas);
+  color: var(--nex-text-primary);
+}
+
+body {
+  font-family: var(--nex-font);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.5;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+button {
+  font-family: inherit;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--nex-secondary);
+  outline-offset: 2px;
+}
+
+input, textarea, select {
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--nex-text-primary);
+}
+
+.App {
+  min-height: 100vh;
+  width: 100%;
+  background-color: var(--nex-bg-canvas);
+  color: var(--nex-text-primary);
+  display: flex;
+}
+
+/* ==========================================================================
+   Nexora Unified Component Classes (Buttons, Cards, Inputs, Badges)
+   ========================================================================== */
+
+.nex-btn-primary,
+.ig-btn-primary {
+  background: var(--nex-gradient-primary);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 9px 20px;
+  border-radius: var(--nex-radius-md);
+  border: 1px solid rgba(68, 168, 252, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 2px 10px rgba(25, 47, 168, 0.35);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+  user-select: none;
+}
+
+.nex-btn-primary:hover:not(:disabled),
+.ig-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #3D75FF 0%, #2963F7 100%);
+  border-color: rgba(68, 168, 252, 0.45);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(41, 99, 247, 0.32);
+}
+
+.nex-btn-primary:active:not(:disabled),
+.ig-btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.nex-btn-primary:disabled,
+.ig-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.nex-btn-secondary,
+.ig-btn-secondary {
+  background-color: var(--nex-bg-surface-elevated);
+  color: var(--nex-text-primary);
+  border: 1px solid var(--nex-border-strong);
+  font-weight: 600;
+  font-size: 14px;
+  padding: 8px 18px;
+  border-radius: var(--nex-radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.15s ease;
+}
+
+.nex-btn-secondary:hover:not(:disabled),
+.ig-btn-secondary:hover:not(:disabled) {
+  background-color: var(--nex-bg-surface-hover);
+  border-color: var(--nex-secondary);
+  color: var(--nex-secondary);
+}
+
+.nex-btn-secondary:disabled,
+.ig-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.nex-btn-ghost {
+  color: var(--nex-text-secondary);
+  font-weight: 600;
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: var(--nex-radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.nex-btn-ghost:hover:not(:disabled) {
+  background-color: var(--nex-bg-surface-elevated);
+  color: var(--nex-secondary);
+}
+
+.ig-btn-link {
+  color: var(--nex-secondary);
+  font-weight: 600;
+  font-size: 14px;
+  background: none;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.ig-btn-link:hover {
+  color: var(--nex-secondary-hover);
+}
+
+/* Cards & Surfaces */
+.nex-card {
+  background-color: var(--nex-bg-surface);
+  border: 1px solid var(--nex-border);
+  border-radius: var(--nex-radius-lg);
+  box-shadow: var(--nex-shadow-sm);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.nex-card:hover {
+  border-color: var(--nex-border-strong);
+}
+
+/* Inputs & Form Controls */
+.nex-input {
+  width: 100%;
+  height: 42px;
+  padding: 10px 14px;
+  background-color: var(--nex-bg-canvas);
+  border: 1px solid var(--nex-border);
+  border-radius: var(--nex-radius-md);
+  font-size: 14px;
+  color: var(--nex-text-primary);
+  outline: none;
+  transition: all 0.18s ease;
+}
+
+.nex-input:focus {
+  border-color: var(--nex-primary);
+  box-shadow: 0 0 0 3px var(--nex-primary-glow);
+  background-color: var(--nex-bg-surface-elevated);
+}
+
+.nex-input::placeholder {
+  color: var(--nex-text-muted);
+}
+
+/* Badges & Pills */
+.nex-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--nex-radius-full);
+}
+
+.nex-badge-primary {
+  background-color: var(--nex-primary-light);
+  color: var(--nex-secondary);
+}
+
+.nex-badge-cyan {
+  background-color: var(--nex-secondary-light);
+  color: var(--nex-secondary-hover);
+}
+
+.nex-badge-success {
+  background-color: var(--nex-success-light);
+  color: var(--nex-success);
+}
+
+/* Like Heart Animation */
+@keyframes nexHeartPulse {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.35); }
+  50% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+
+.heart-animated {
+  animation: nexHeartPulse 0.35s ease-in-out;
+  color: #ef4444 !important;
+}
+
+.nex-heart-icon {
+  transition: color 0.12s ease, transform 0.12s ease;
+}
+
+.nex-heart-icon.liked {
+  color: #ef4444 !important;
+  fill: currentColor !important;
+}
+
+@keyframes popFade {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+  50% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.95; }
+  80% { transform: translate(-50%, -50%) scale(1); opacity: 0.8; }
+  100% { transform: translate(-50%, -50%) scale(0.8); opacity: 0; }
+}
+
+.floating-heart {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #ffffff;
+  filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.65));
+  pointer-events: none;
+  animation: popFade 0.8s ease-out forwards;
+}
+
+/* Dark Scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--nex-bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--nex-border-strong);
+  border-radius: var(--nex-radius-full);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--nex-text-muted);
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1200px) {
+  :root {
+    --sidebar-width: var(--sidebar-collapsed);
+  }
+}
+
+@media (max-width: 768px) {
+  .main-content {
+    margin-left: 0;
+    padding: 64px 12px 76px;
+    width: 100%;
+  }
+}

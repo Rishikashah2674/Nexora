@@ -1,0 +1,44 @@
+.LogoSearch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.LogoSearch img {
+  width: 48px;
+  height: auto;
+  object-fit: contain;
+}
+
+.Search {
+  display: flex;
+  align-items: center;
+  background-color: var(--nex-bg-canvas);
+  border: 1px solid var(--nex-border);
+  border-radius: var(--nex-radius-md);
+  padding: 6px 12px;
+  width: 100%;
+}
+
+.Search > input {
+  background-color: transparent;
+  border: none;
+  outline: none;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--nex-text-primary);
+  width: 100%;
+}
+
+.Search > input::placeholder {
+  color: var(--nex-text-muted);
+}
+
+.s-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nex-text-secondary);
+  padding: 2px;
+}

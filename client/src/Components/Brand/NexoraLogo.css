@@ -1,0 +1,39 @@
+.nexora-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 0;
+  user-select: none;
+}
+
+.nexora-brand-logo-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+/* Auth screens (Login, Register, Forgot/Reset Password) */
+.nexora-brand-logo--auth {
+  width: 196px;
+}
+
+/* Desktop Sidebar */
+.nexora-brand-logo--sidebar {
+  width: 164px;
+}
+
+/* Tablet Collapsed Sidebar */
+.nexora-brand-logo--sidebar-mini {
+  width: 60px;
+}
+
+/* Mobile Topbar & Guest Header */
+.nexora-brand-logo--topbar {
+  width: 104px;
+}
+
+.nexora-brand-logo--guest {
+  width: 122px;
+}
