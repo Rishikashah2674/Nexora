@@ -9,15 +9,27 @@ export const ALLOWED_VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/webm']);
 export const ALLOWED_VIDEO_EXTENSIONS = /\.(mp4|webm)$/i;
 
 export const getMediaBaseUrls = () => {
-    const rawPublicFolder =
-        typeof process !== 'undefined' && process.env?.REACT_APP_PUBLIC_FOLDER
-            ? process.env.REACT_APP_PUBLIC_FOLDER.trim()
-            : '';
-    const rawApiUrl =
-        typeof process !== 'undefined' && process.env?.REACT_APP_API_URL
-            ? process.env.REACT_APP_API_URL.trim().replace(/\/+$/, '')
-            : '';
-    const isProd = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production';
+    let rawPublicFolder = '';
+    try {
+        rawPublicFolder = (process.env.REACT_APP_PUBLIC_FOLDER || '').trim();
+    } catch (_e) {
+        rawPublicFolder = '';
+    }
+
+    let rawApiUrl = '';
+    try {
+        rawApiUrl = (process.env.REACT_APP_API_URL || '').trim().replace(/\/+$/, '');
+    } catch (_e) {
+        rawApiUrl = '';
+    }
+
+    let nodeEnv = '';
+    try {
+        nodeEnv = process.env.NODE_ENV || '';
+    } catch (_e) {
+        nodeEnv = '';
+    }
+    const isProd = nodeEnv === 'production';
 
     const rawImagesBase =
         rawPublicFolder ||
