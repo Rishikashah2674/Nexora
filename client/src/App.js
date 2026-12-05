@@ -10,6 +10,8 @@ import Home from './Pages/home/Home';
 import Profile from './Pages/profile/Profile';
 import Settings from './Pages/Settings/Settings';
 import AdminDashboard from './Pages/Admin/AdminDashboard';
+import AdminLogin from './Pages/Admin/AdminLogin';
+import { getAdminSession } from './api/AdminRequest';
 import PostDetail from './Pages/PostDetail/PostDetail';
 import Notifications from './Pages/Notifications/Notifications';
 import Messages from './Pages/Messages/Messages';
@@ -69,8 +71,18 @@ function App() {
           element={user ? <Settings /> : <Navigate to="/auth" />}
         />
         <Route
+          path="/admin/login"
+          element={<AdminLogin />}
+        />
+        <Route
           path="/admin"
-          element={user ? <AdminDashboard /> : <Navigate to="/auth" />}
+          element={
+            user || getAdminSession()?.token ? (
+              <AdminDashboard />
+            ) : (
+              <Navigate to="/admin/login" />
+            )
+          }
         />
         <Route
           path="/post/:id"

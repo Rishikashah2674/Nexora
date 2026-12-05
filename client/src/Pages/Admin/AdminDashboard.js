@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import './AdminDashboard.css';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import Sidebar from '../../Components/Navigation/Sidebar';
 import TopNav from '../../Components/Navigation/TopNav';
@@ -67,14 +67,17 @@ const formatDateTime = (dateStr) => {
 };
 
 const AdminDashboard = () => {
+  const navigate = useNavigate();
   const { user } = useSelector((state) => state.authReducer.authData || {});
+  const adminSession = AdminApi.getAdminSession();
+  const hasAdminAccess = Boolean(adminSession?.admin?.isAdmin === true || user?.isAdmin === true);
   const serverPublic = getPublicImagesBase();
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [exploreModalOpen, setExploreModalOpen] = useState(false);
 
-  const [accessDenied, setAccessDenied] = useState(user?.isAdmin !== true);
+  const [accessDenied, setAccessDenied] = useState(!hasAdminAccess);
 
   // Overview stats
   const [overview, setOverview] = useState({
@@ -118,7 +121,7 @@ const AdminDashboard = () => {
   }, [searchInput]);
 
   const fetchOverviewAndLogs = useCallback(async () => {
-    if (user?.isAdmin !== true) {
+    if (!hasAdminAccess) {
       setAccessDenied(true);
       return;
     }
@@ -140,7 +143,7 @@ const AdminDashboard = () => {
 
   const fetchUsers = useCallback(
     async (pageNumber = pagination.page) => {
-      if (user?.isAdmin !== true) {
+      if (!hasAdminAccess) {
         setAccessDenied(true);
         return;
       }
@@ -171,13 +174,18 @@ const AdminDashboard = () => {
   );
 
   useEffect(() => {
-    if (user?.isAdmin === true) {
+    if (hasAdminAccess) {
       setAccessDenied(false);
       fetchOverviewAndLogs();
     } else {
       setAccessDenied(true);
     }
-  }, [user?.isAdmin, fetchOverviewAndLogs]);
+  }, [hasAdminAccess, fetchOverviewAndLogs]);
+
+  const handleAdminLogout = () => {
+    AdminApi.clearAdminSession();
+    navigate('/admin/login', { replace: true });
+  };
 
   useEffect(() => {
     if (user?.isAdmin === true) {
@@ -301,9 +309,14 @@ const AdminDashboard = () => {
                 This area is restricted to verified Nexora administrators. Your current account does not
                 have administrative privileges.
               </p>
-              <Link to="/home" className="nex-btn-primary">
-                Return to Home Feed
-              </Link>
+              <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                <Link to="/admin/login" className="nex-btn-primary">
+                  Admin Login
+                </Link>
+                <Link to="/home" className="nex-btn-secondary">
+                  Return to Home Feed
+                </Link>
+              </div>
             </div>
           </div>
         ) : (
@@ -320,9 +333,18 @@ const AdminDashboard = () => {
                   Monitor platform health, manage member roles, enforce account moderation, and review audit activity.
                 </p>
               </div>
-              <Link to="/settings" className="nex-btn-secondary">
-                Account Settings
-              </Link>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <Link to="/settings" className="nex-btn-secondary">
+                  Account Settings
+                </Link>
+                <button
+                  type="button"
+                  className="nex-btn-secondary"
+                  onClick={handleAdminLogout}
+                >
+                  Admin Logout
+                </button>
+              </div>
             </header>
 
             {feedback.text && (

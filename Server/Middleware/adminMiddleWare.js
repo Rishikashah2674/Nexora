@@ -1,13 +1,43 @@
+import jwt from "jsonwebtoken";
 import authMiddleWare from "./authMiddleWare.js";
 import UserModel from "../Models/userModel.js";
 
 /**
- * Dedicated Admin Authorization Middleware (Module 1.4 Part A)
- * 1. Verifies JWT signature, expiration, tokenVersion, and active status via authMiddleWare.
- * 2. Queries MongoDB directly for the user's current isAdmin flag (never trusts client/JWT claims alone).
- * 3. Rejects non-admins, deactivated accounts, or banned accounts with 403 Forbidden.
+ * Dedicated Admin Authorization Middleware
+ * Supports:
+ * 1. Static Admin JWT (signed with ADMIN_JWT_SECRET || JWT_KEY, verified against ADMIN_EMAIL).
+ * 2. Database-verified Admin user JWT (verified via authMiddleWare + UserModel.isAdmin === true).
  */
 const adminMiddleWare = async (req, res, next) => {
+    const authHeader = req.headers?.authorization;
+    const token =
+        typeof authHeader === "string" && authHeader.startsWith("Bearer ")
+            ? authHeader.split(" ")[1]?.trim()
+            : "";
+
+    if (token) {
+        const adminSecret = process.env.ADMIN_JWT_SECRET || process.env.JWT_KEY || "MERN_SECRET_KEY_2026";
+        try {
+            const decoded = jwt.verify(token, adminSecret);
+            if (decoded && decoded.isStaticAdmin === true && decoded.isAdmin === true) {
+                const configuredEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+                if (!configuredEmail || (decoded.email || "").toLowerCase() !== configuredEmail) {
+                    return res.status(401).json({ message: "Access Denied: Invalid admin session" });
+                }
+                req.userId = decoded.id || "static-admin";
+                req.adminUser = {
+                    _id: req.userId,
+                    email: configuredEmail,
+                    isAdmin: true,
+                    isStaticAdmin: true
+                };
+                return next();
+            }
+        } catch (_err) {
+            // Fall through to standard authMiddleWare for normal DB-backed user/admin tokens
+        }
+    }
+
     await authMiddleWare(req, res, async () => {
         try {
             const requesterId = req.userId;

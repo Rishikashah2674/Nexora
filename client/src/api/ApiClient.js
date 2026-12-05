@@ -32,10 +32,27 @@ export const getAuthToken = () => {
     return null;
 };
 
+export const getAdminAuthToken = () => {
+    try {
+        const raw = localStorage.getItem('nexora_admin_session');
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.token) {
+                return parsed.token;
+            }
+        }
+    } catch (_e) {
+        // ignore malformed storage
+    }
+    return null;
+};
+
 // Request Interceptor: automatically attach Bearer token if present
 API.interceptors.request.use(
     (config) => {
-        const token = getAuthToken();
+        const reqUrl = config?.url || '';
+        const isAdminRequest = reqUrl.startsWith('/admin') && !reqUrl.startsWith('/admin/login');
+        const token = isAdminRequest ? (getAdminAuthToken() || getAuthToken()) : getAuthToken();
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
         }
@@ -56,11 +73,25 @@ API.interceptors.response.use(
 
         if (error.response && error.response.status === 401) {
             const requestUrl = originalRequest?.url || '';
+            const isAdminRoute = requestUrl.startsWith('/admin');
             const isAuthRoute =
                 requestUrl.includes('/auth/login') ||
                 requestUrl.includes('/auth/register') ||
                 requestUrl.includes('/auth/forgot-password') ||
-                requestUrl.includes('/auth/reset-password');
+                requestUrl.includes('/auth/reset-password') ||
+                requestUrl.includes('/admin/login');
+
+            if (isAdminRoute && !isAuthRoute && typeof window !== 'undefined' && window.location) {
+                try {
+                    localStorage.removeItem('nexora_admin_session');
+                } catch (_e) {
+                    // ignore
+                }
+                if (window.location.pathname !== '/admin/login') {
+                    window.location.href = '/admin/login';
+                }
+                return Promise.reject(error);
+            }
 
             // Only redirect if it's not an auth attempt and user is not already on an auth recovery page
             if (!isAuthRoute && typeof window !== 'undefined' && window.location) {

@@ -525,6 +525,11 @@ const Auth = () => {
                 {isSignUp ? "Sign In" : "Create an Account"}
               </button>
             </div>
+            <div className="nex-auth-switch-prompt" style={{ marginTop: '10px' }}>
+              <Link to="/admin/login" className="nex-forgot-link">
+                Admin Login →
+              </Link>
+            </div>
           </div>
         </div>
       </div>

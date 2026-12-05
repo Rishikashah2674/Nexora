@@ -1,6 +1,7 @@
 import express from "express";
 import adminMiddleWare from "../Middleware/adminMiddleWare.js";
 import {
+    adminLogin,
     banUser,
     getAdminLogs,
     getAdminOverview,
@@ -12,7 +13,10 @@ import {
 
 const router = express.Router();
 
-// Every admin route requires database-verified administrator authorization
+// Public static admin authentication endpoint
+router.post("/login", adminLogin);
+
+// Every protected admin route requires verified administrator authorization
 router.use(adminMiddleWare);
 
 router.get("/overview", getAdminOverview);

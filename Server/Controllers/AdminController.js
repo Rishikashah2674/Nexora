@@ -1,6 +1,63 @@
 import mongoose from "mongoose";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import UserModel from "../Models/userModel.js";
 import AdminLogModel from "../Models/adminLogModel.js";
+
+export const adminLogin = async (req, res) => {
+    const { email, password } = req.body || {};
+
+    const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    if (!cleanEmail || typeof password !== "string" || !password) {
+        return res.status(400).json({ message: "Admin email and password are required." });
+    }
+
+    const configuredEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+    const configuredHash = (process.env.ADMIN_PASSWORD_HASH || "").trim();
+
+    if (!configuredEmail || !configuredHash) {
+        return res.status(503).json({
+            message: "Static admin login is not configured on this server."
+        });
+    }
+
+    try {
+        const emailMatches = cleanEmail === configuredEmail;
+        const passwordMatches = emailMatches
+            ? await bcrypt.compare(password, configuredHash)
+            : false;
+
+        if (!emailMatches || !passwordMatches) {
+            return res.status(401).json({ message: "Invalid admin email or password." });
+        }
+
+        const adminSecret =
+            process.env.ADMIN_JWT_SECRET || process.env.JWT_KEY || "MERN_SECRET_KEY_2026";
+        const token = jwt.sign(
+            {
+                id: "static-admin",
+                email: configuredEmail,
+                isAdmin: true,
+                isStaticAdmin: true,
+                role: "static_admin"
+            },
+            adminSecret,
+            { expiresIn: "12h" }
+        );
+
+        return res.status(200).json({
+            admin: {
+                id: "static-admin",
+                email: configuredEmail,
+                isAdmin: true,
+                isStaticAdmin: true
+            },
+            token
+        });
+    } catch (error) {
+        return res.status(500).json({ message: "Unable to authenticate admin." });
+    }
+};
 
 /**
  * Sanitizes a user document for admin dashboard consumption.
