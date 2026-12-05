@@ -3,6 +3,12 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import UserModel from "../Models/userModel.js";
 import AdminLogModel from "../Models/adminLogModel.js";
+import postModel from "../Models/postModel.js";
+import CommentModel from "../Models/commentModel.js";
+import StoryModel from "../Models/storyModel.js";
+import MessageModel from "../Models/messageModel.js";
+import { safeDeletePostMediaFile } from "./PostController.js";
+import { cleanupNotificationsForPost } from "./NotificationController.js";
 
 export const adminLogin = async (req, res) => {
     const { email, password } = req.body || {};
@@ -94,9 +100,11 @@ export const sanitizeAdminUser = (userDoc) => {
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// 1. Overview Metrics (Real database counts)
+// 1. Overview Metrics (Real database counts + recent activity)
 export const getAdminOverview = async (_req, res) => {
     try {
+        const isLiveDb = mongoose.connection?.readyState === 1;
+
         const [totalUsers, activeUsers, deactivatedUsers, bannedUsers, adminUsers] = await Promise.all([
             UserModel.countDocuments({}),
             UserModel.countDocuments({ isDeactivated: { $ne: true }, isBanned: { $ne: true } }),
@@ -105,12 +113,56 @@ export const getAdminOverview = async (_req, res) => {
             UserModel.countDocuments({ isAdmin: true, isDeactivated: { $ne: true }, isBanned: { $ne: true } })
         ]);
 
+        if (!isLiveDb) {
+            return res.status(200).json({
+                totalUsers,
+                activeUsers,
+                deactivatedUsers,
+                bannedUsers,
+                adminUsers
+            });
+        }
+
+        const [
+            totalPosts,
+            totalComments,
+            totalStories,
+            totalMessages,
+            recentUsersDocs,
+            recentPostsDocs,
+            recentLogsDocs
+        ] = await Promise.all([
+            postModel.countDocuments({}),
+            CommentModel.countDocuments({ isDeleted: { $ne: true } }),
+            StoryModel.countDocuments({}),
+            MessageModel.countDocuments({ isDeleted: { $ne: true } }),
+            UserModel.find({}).sort({ createdAt: -1 }).limit(5),
+            postModel.find({}).sort({ createdAt: -1 }).limit(5),
+            AdminLogModel.find({}).sort({ createdAt: -1 }).limit(5)
+        ]);
+
+        const recentUsers = (recentUsersDocs || []).map((u) => sanitizeAdminUser(u));
+        const recentPosts = (recentPostsDocs || []).map((p) => ({
+            _id: p._id,
+            userId: p.userId,
+            desc: p.desc || "",
+            mediaCount: Array.isArray(p.media) ? p.media.length : p.image ? 1 : 0,
+            createdAt: p.createdAt || null
+        }));
+
         return res.status(200).json({
             totalUsers,
             activeUsers,
             deactivatedUsers,
             bannedUsers,
-            adminUsers
+            adminUsers,
+            totalPosts,
+            totalComments,
+            totalStories,
+            totalMessages,
+            recentUsers,
+            recentPosts,
+            recentLogs: recentLogsDocs || []
         });
     } catch (error) {
         return res.status(500).json({ message: error.message });
@@ -395,6 +447,300 @@ export const getAdminLogs = async (req, res) => {
         const limit = Math.min(50, Math.max(1, parseInt(req.query?.limit, 10) || 20));
         const logs = await AdminLogModel.find({}).sort({ createdAt: -1 }).limit(limit);
         return res.status(200).json({ logs: logs || [] });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+
+// 8. Deactivate / Reactivate User Account
+export const deactivateAdminUser = async (req, res) => {
+    const targetId = req.params.id;
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+
+    if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        return res.status(404).json({ message: "User not found" });
+    }
+    if (targetId === req.userId?.toString()) {
+        return res.status(400).json({ message: "You cannot deactivate your own account from Admin Dashboard" });
+    }
+
+    try {
+        const targetUser = await UserModel.findById(targetId);
+        if (!targetUser) {
+            return res.status(404).json({ message: "User not found" });
+        }
+        if (targetUser.isDeactivated) {
+            return res.status(400).json({ message: "Account is already deactivated" });
+        }
+
+        const updated = await UserModel.findByIdAndUpdate(
+            targetId,
+            { $set: { isDeactivated: true, deactivatedAt: new Date() } },
+            { new: true }
+        );
+
+        await AdminLogModel.create({
+            adminId: req.userId.toString(),
+            adminUsername: req.adminUser?.username || req.adminUser?.email || "",
+            targetUserId: targetId,
+            targetUsername: targetUser.username || targetUser.email || "",
+            action: "DEACTIVATE_USER",
+            reason: reason || null
+        });
+
+        return res.status(200).json({
+            message: "User account deactivated",
+            user: sanitizeAdminUser(updated)
+        });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+export const reactivateAdminUser = async (req, res) => {
+    const targetId = req.params.id;
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+
+    if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        return res.status(404).json({ message: "User not found" });
+    }
+
+    try {
+        const targetUser = await UserModel.findById(targetId);
+        if (!targetUser) {
+            return res.status(404).json({ message: "User not found" });
+        }
+        if (!targetUser.isDeactivated) {
+            return res.status(400).json({ message: "Account is not deactivated" });
+        }
+
+        const updated = await UserModel.findByIdAndUpdate(
+            targetId,
+            { $set: { isDeactivated: false, deactivatedAt: null } },
+            { new: true }
+        );
+
+        await AdminLogModel.create({
+            adminId: req.userId.toString(),
+            adminUsername: req.adminUser?.username || req.adminUser?.email || "",
+            targetUserId: targetId,
+            targetUsername: targetUser.username || targetUser.email || "",
+            action: "REACTIVATE_USER",
+            reason: reason || null
+        });
+
+        return res.status(200).json({
+            message: "User account reactivated",
+            user: sanitizeAdminUser(updated)
+        });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+// 9. Content Management: List & Search Posts (Paginated)
+export const getAdminPosts = async (req, res) => {
+    try {
+        const page = Math.max(1, parseInt(req.query?.page, 10) || 1);
+        const limit = Math.min(50, Math.max(1, parseInt(req.query?.limit, 10) || 10));
+        const search = typeof req.query?.search === "string" ? req.query.search.trim() : "";
+        const mediaFilter = typeof req.query?.mediaType === "string" ? req.query.mediaType.trim().toLowerCase() : "all";
+
+        const filter = {};
+        if (mediaFilter === "image") {
+            filter.$or = [{ image: { $nin: [null, ""] } }, { "media.type": "image" }];
+        } else if (mediaFilter === "video") {
+            filter["media.type"] = "video";
+        } else if (mediaFilter === "text") {
+            filter.$and = [
+                { $or: [{ image: null }, { image: "" }, { image: { $exists: false } }] },
+                { $or: [{ media: { $size: 0 } }, { media: { $exists: false } }] }
+            ];
+        }
+
+        if (search) {
+            const safePattern = new RegExp(escapeRegex(search), "i");
+            const matchingUsers = await UserModel.find({
+                $or: [{ username: safePattern }, { firstname: safePattern }, { lastname: safePattern }]
+            }).select("_id");
+            const matchingUserIds = (matchingUsers || []).map((u) => u._id.toString());
+
+            const searchOr = [{ desc: safePattern }];
+            if (matchingUserIds.length > 0) {
+                searchOr.push({ userId: { $in: matchingUserIds } });
+            }
+            filter.$and = [...(filter.$and || []), { $or: searchOr }];
+        }
+
+        const skip = (page - 1) * limit;
+        const [posts, total] = await Promise.all([
+            postModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+            postModel.countDocuments(filter)
+        ]);
+
+        const authorIds = [...new Set((posts || []).map((p) => p.userId).filter(Boolean))];
+        const authors = authorIds.length > 0 ? await UserModel.find({ _id: { $in: authorIds } }) : [];
+        const authorMap = new Map((authors || []).map((a) => [a._id.toString(), sanitizeAdminUser(a)]));
+
+        const enriched = (posts || []).map((p) => {
+            const raw = p?._doc ? { ...p._doc } : { ...p };
+            return {
+                _id: raw._id,
+                userId: raw.userId,
+                author: authorMap.get(String(raw.userId)) || null,
+                desc: raw.desc || "",
+                image: raw.image || "",
+                media: Array.isArray(raw.media) ? raw.media : [],
+                likesCount: Array.isArray(raw.likes) ? raw.likes.length : 0,
+                commentsCount: typeof raw.commentsCount === "number" ? raw.commentsCount : 0,
+                createdAt: raw.createdAt || null
+            };
+        });
+
+        return res.status(200).json({
+            posts: enriched,
+            pagination: {
+                page,
+                limit,
+                total,
+                totalPages: Math.max(1, Math.ceil(total / limit))
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+// 10. Content Management: Remove Policy-Violating Post with Reason & Audit Log
+export const deleteAdminPost = async (req, res) => {
+    const postId = req.params.id;
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+
+    if (!mongoose.Types.ObjectId.isValid(postId)) {
+        return res.status(404).json({ message: "Post not found" });
+    }
+    if (!reason) {
+        return res.status(400).json({ message: "A moderation reason is required to remove a post." });
+    }
+
+    try {
+        const post = await postModel.findById(postId);
+        if (!post) {
+            return res.status(404).json({ message: "Post not found" });
+        }
+
+        const owner = post.userId ? await UserModel.findById(post.userId) : null;
+
+        await post.deleteOne();
+
+        if (post.image) {
+            await safeDeletePostMediaFile(post.image);
+        }
+        if (Array.isArray(post.media)) {
+            for (const item of post.media) {
+                if (item?.filename) {
+                    await safeDeletePostMediaFile(item.filename);
+                }
+            }
+        }
+        await CommentModel.deleteMany({ postId: postId.toString() });
+        await cleanupNotificationsForPost(postId.toString());
+
+        await AdminLogModel.create({
+            adminId: req.userId.toString(),
+            adminUsername: req.adminUser?.username || req.adminUser?.email || "",
+            targetUserId: post.userId ? post.userId.toString() : "unknown",
+            targetUsername: owner?.username || owner?.email || "",
+            action: "REMOVE_POST",
+            reason,
+            metadata: { postId: postId.toString() }
+        });
+
+        return res.status(200).json({ message: "Post removed by administrator.", postId });
+    } catch (error) {
+        return res.status(500).json({ message: error.message });
+    }
+};
+
+// 11. Real Database Analytics (7 / 30 / 90 days)
+export const getAdminAnalytics = async (req, res) => {
+    try {
+        const rawDays = parseInt(req.query?.days, 10);
+        const days = [7, 30, 90].includes(rawDays) ? rawDays : 30;
+
+        const startDate = new Date();
+        startDate.setHours(0, 0, 0, 0);
+        startDate.setDate(startDate.getDate() - (days - 1));
+
+        const [
+            usersInRange,
+            postsInRange,
+            logsInRange,
+            activeUsers,
+            bannedUsers,
+            deactivatedUsers,
+            totalComments,
+            totalLikesAgg
+        ] = await Promise.all([
+            UserModel.find({ createdAt: { $gte: startDate } }).select("createdAt"),
+            postModel.find({ createdAt: { $gte: startDate } }).select("createdAt"),
+            AdminLogModel.find({ createdAt: { $gte: startDate } }).select("action createdAt"),
+            UserModel.countDocuments({ isDeactivated: { $ne: true }, isBanned: { $ne: true } }),
+            UserModel.countDocuments({ isBanned: true }),
+            UserModel.countDocuments({ isDeactivated: true }),
+            CommentModel.countDocuments({ isDeleted: { $ne: true } }),
+            postModel.aggregate([
+                { $project: { likesCount: { $size: { $ifNull: ["$likes", []] } } } },
+                { $group: { _id: null, totalLikes: { $sum: "$likesCount" } } }
+            ])
+        ]);
+
+        const bucketMap = new Map();
+        for (let i = 0; i < days; i += 1) {
+            const d = new Date(startDate);
+            d.setDate(startDate.getDate() + i);
+            const key = d.toISOString().slice(0, 10);
+            bucketMap.set(key, { date: key, users: 0, posts: 0, moderation: 0 });
+        }
+
+        for (const u of usersInRange || []) {
+            if (!u.createdAt) continue;
+            const key = new Date(u.createdAt).toISOString().slice(0, 10);
+            if (bucketMap.has(key)) bucketMap.get(key).users += 1;
+        }
+        for (const p of postsInRange || []) {
+            if (!p.createdAt) continue;
+            const key = new Date(p.createdAt).toISOString().slice(0, 10);
+            if (bucketMap.has(key)) bucketMap.get(key).posts += 1;
+        }
+        for (const l of logsInRange || []) {
+            if (!l.createdAt) continue;
+            const key = new Date(l.createdAt).toISOString().slice(0, 10);
+            if (bucketMap.has(key)) bucketMap.get(key).moderation += 1;
+        }
+
+        const moderationBreakdown = {};
+        for (const l of logsInRange || []) {
+            moderationBreakdown[l.action] = (moderationBreakdown[l.action] || 0) + 1;
+        }
+
+        const totalLikes = totalLikesAgg?.[0]?.totalLikes || 0;
+
+        return res.status(200).json({
+            days,
+            timeline: Array.from(bucketMap.values()),
+            accountStatus: {
+                active: activeUsers,
+                banned: bannedUsers,
+                deactivated: deactivatedUsers
+            },
+            engagement: {
+                totalLikes,
+                totalComments
+            },
+            moderationBreakdown
+        });
     } catch (error) {
         return res.status(500).json({ message: error.message });
     }

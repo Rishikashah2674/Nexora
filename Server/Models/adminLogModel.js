@@ -21,7 +21,16 @@ const AdminLogSchema = mongoose.Schema(
         action: {
             type: String,
             required: true,
-            enum: ["PROMOTE_ADMIN", "DEMOTE_ADMIN", "BAN_USER", "UNBAN_USER"]
+            enum: [
+                "PROMOTE_ADMIN",
+                "DEMOTE_ADMIN",
+                "BAN_USER",
+                "UNBAN_USER",
+                "DEACTIVATE_USER",
+                "REACTIVATE_USER",
+                "REMOVE_POST",
+                "ADMIN_LOGIN"
+            ]
         },
         reason: {
             type: String,

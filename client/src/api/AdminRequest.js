@@ -50,3 +50,18 @@ export const unbanUser = (id, reason) =>
 
 export const getAdminLogs = (limit = 20) =>
     API.get('/admin/logs', { params: { limit } });
+
+export const getAdminAnalytics = (days = 30) =>
+    API.get('/admin/analytics', { params: { days } });
+
+export const getAdminPosts = ({ page = 1, limit = 8, search = '', mediaType = 'all' } = {}) =>
+    API.get('/admin/posts', { params: { page, limit, search, mediaType } });
+
+export const deleteAdminPost = (id, reason) =>
+    API.delete(`/admin/posts/${id}`, { data: { reason } });
+
+export const deactivateAdminUser = (id, reason = '') =>
+    API.put(`/admin/users/${id}/deactivate`, { reason });
+
+export const reactivateAdminUser = (id, reason = '') =>
+    API.put(`/admin/users/${id}/reactivate`, { reason });

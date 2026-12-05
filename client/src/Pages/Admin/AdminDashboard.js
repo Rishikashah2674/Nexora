@@ -2,33 +2,48 @@ import React, { useState, useEffect, useCallback } from 'react';
 import './AdminDashboard.css';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import Sidebar from '../../Components/Navigation/Sidebar';
-import TopNav from '../../Components/Navigation/TopNav';
-import BottomNav from '../../Components/Navigation/BottomNav';
-import CreatePostModal from '../../Components/CreatePostModal/CreatePostModal';
-import SearchModal from '../../Components/SearchModal/SearchModal';
-import ExploreModal from '../../Components/ExploreModal/ExploreModal';
 import * as AdminApi from '../../api/AdminRequest';
+import NexoraLogo from '../../Components/Brand/NexoraLogo';
+import { getPublicImagesBase, resolveMediaUrl } from '../../utils/mediaUtils';
 
-import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
+import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import PeopleOutlineIcon from '@mui/icons-material/PeopleOutline';
-import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
-import BlockOutlinedIcon from '@mui/icons-material/BlockOutlined';
-import PersonOffOutlinedIcon from '@mui/icons-material/PersonOffOutlined';
-import SearchIcon from '@mui/icons-material/Search';
+import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
+import BarChartOutlinedIcon from '@mui/icons-material/BarChartOutlined';
+import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
+import MenuIcon from '@mui/icons-material/Menu';
 import CloseIcon from '@mui/icons-material/Close';
+import SearchIcon from '@mui/icons-material/Search';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
-import HistoryOutlinedIcon from '@mui/icons-material/HistoryOutlined';
-import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import GppBadOutlinedIcon from '@mui/icons-material/GppBadOutlined';
-import { getPublicImagesBase } from '../../utils/mediaUtils';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 
-const STATUS_TABS = [
-  { key: 'all', label: 'All Users' },
+const NAV_ITEMS = [
+  { key: 'overview', label: 'Overview', icon: DashboardOutlinedIcon },
+  { key: 'users', label: 'Users', icon: PeopleOutlineIcon },
+  { key: 'posts', label: 'Posts', icon: ArticleOutlinedIcon },
+  { key: 'analytics', label: 'Analytics', icon: BarChartOutlinedIcon },
+  { key: 'logs', label: 'Activity Logs', icon: HistoryOutlinedIcon },
+  { key: 'settings', label: 'Settings', icon: SettingsOutlinedIcon }
+];
+
+const USER_STATUS_TABS = [
+  { key: 'all', label: 'All' },
   { key: 'active', label: 'Active' },
-  { key: 'deactivated', label: 'Deactivated' },
-  { key: 'banned', label: 'Banned' }
+  { key: 'banned', label: 'Banned' },
+  { key: 'deactivated', label: 'Deactivated' }
+];
+
+const POST_MEDIA_TABS = [
+  { key: 'all', label: 'All' },
+  { key: 'image', label: 'Images' },
+  { key: 'video', label: 'Videos' },
+  { key: 'text', label: 'Text' }
 ];
 
 const formatActionLabel = (action) => {
@@ -38,11 +53,19 @@ const formatActionLabel = (action) => {
     case 'DEMOTE_ADMIN':
       return 'Demoted to Member';
     case 'BAN_USER':
-      return 'Banned Account';
+      return 'Banned User';
     case 'UNBAN_USER':
-      return 'Unbanned Account';
+      return 'Unbanned User';
+    case 'DEACTIVATE_USER':
+      return 'Deactivated Account';
+    case 'REACTIVATE_USER':
+      return 'Reactivated Account';
+    case 'REMOVE_POST':
+      return 'Removed Post';
+    case 'ADMIN_LOGIN':
+      return 'Admin Login';
     default:
-      return action;
+      return action || 'Action';
   }
 };
 
@@ -66,663 +89,926 @@ const formatDateTime = (dateStr) => {
   });
 };
 
+const TimelineBars = ({ data = [], valueKey = 'users', color = '#38bdf8', emptyText = 'No activity in range.' }) => {
+  if (!Array.isArray(data) || data.length === 0) {
+    return <p className="adm-empty-text">{emptyText}</p>;
+  }
+  const maxVal = Math.max(1, ...data.map((d) => Number(d[valueKey]) || 0));
+  const totalVal = data.reduce((acc, d) => acc + (Number(d[valueKey]) || 0), 0);
+  if (totalVal === 0) {
+    return <p className="adm-empty-text">{emptyText}</p>;
+  }
+  // Show at most 14 evenly-spaced bars for readability on 30/90d
+  const step = data.length > 14 ? Math.ceil(data.length / 14) : 1;
+  const visible = data.filter((_, idx) => idx % step === 0 || idx === data.length - 1);
+
+  return (
+    <div className="adm-chart-bars">
+      {visible.map((item) => {
+        const val = Number(item[valueKey]) || 0;
+        const heightPct = Math.max(4, Math.round((val / maxVal) * 100));
+        return (
+          <div key={item.date} className="adm-bar-col" title={`${item.date}: ${val}`}>
+            <span className="adm-bar-val">{val > 0 ? val : ''}</span>
+            <div className="adm-bar-track">
+              <div className="adm-bar-fill" style={{ height: `${heightPct}%`, backgroundColor: color }} />
+            </div>
+            <span className="adm-bar-label">{item.date.slice(5)}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 const AdminDashboard = () => {
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.authReducer.authData || {});
   const adminSession = AdminApi.getAdminSession();
   const hasAdminAccess = Boolean(adminSession?.admin?.isAdmin === true || user?.isAdmin === true);
+  const currentAdminId = adminSession?.admin?.id || user?._id || '';
+  const currentAdminEmail = adminSession?.admin?.email || user?.email || 'Administrator';
   const serverPublic = getPublicImagesBase();
 
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [searchModalOpen, setSearchModalOpen] = useState(false);
-  const [exploreModalOpen, setExploreModalOpen] = useState(false);
-
+  const [activeTab, setActiveTab] = useState('overview');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [accessDenied, setAccessDenied] = useState(!hasAdminAccess);
+  const [feedback, setFeedback] = useState({ type: '', text: '' });
 
-  // Overview stats
+  // Overview state
   const [overview, setOverview] = useState({
     totalUsers: 0,
     activeUsers: 0,
     deactivatedUsers: 0,
     bannedUsers: 0,
-    adminUsers: 0
+    adminUsers: 0,
+    totalPosts: 0,
+    totalComments: 0,
+    totalStories: 0,
+    totalMessages: 0,
+    recentUsers: [],
+    recentPosts: [],
+    recentLogs: []
   });
+  const [loadingOverview, setLoadingOverview] = useState(false);
 
-  // Users directory state
+  // Users state
   const [users, setUsers] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 8, total: 0, totalPages: 1 });
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [searchInput, setSearchInput] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [userPagination, setUserPagination] = useState({ page: 1, limit: 8, total: 0, totalPages: 1 });
+  const [userStatusFilter, setUserStatusFilter] = useState('all');
+  const [userSearchInput, setUserSearchInput] = useState('');
+  const [debouncedUserSearch, setDebouncedUserSearch] = useState('');
   const [loadingUsers, setLoadingUsers] = useState(false);
-
-  // Activity logs
-  const [logs, setLogs] = useState([]);
-
-  // Feedback alerts
-  const [feedback, setFeedback] = useState({ type: '', text: '' });
-
-  // User Details Modal
   const [detailData, setDetailData] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
-  // Confirmation Action Modal ({ type: 'promote' | 'demote' | 'ban' | 'unban', user })
+  // Posts state
+  const [posts, setPosts] = useState([]);
+  const [postPagination, setPostPagination] = useState({ page: 1, limit: 8, total: 0, totalPages: 1 });
+  const [postMediaFilter, setPostMediaFilter] = useState('all');
+  const [postSearchInput, setPostSearchInput] = useState('');
+  const [debouncedPostSearch, setDebouncedPostSearch] = useState('');
+  const [loadingPosts, setLoadingPosts] = useState(false);
+  const [selectedPost, setSelectedPost] = useState(null);
+
+  // Analytics state
+  const [analyticsDays, setAnalyticsDays] = useState(30);
+  const [analytics, setAnalytics] = useState({
+    days: 30,
+    timeline: [],
+    accountStatus: { active: 0, banned: 0, deactivated: 0 },
+    engagement: { totalLikes: 0, totalComments: 0 },
+    moderationBreakdown: {}
+  });
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+
+  // Logs state
+  const [logs, setLogs] = useState([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
+
+  // Confirmation modal ({ type: 'ban'|'unban'|'deactivate'|'reactivate'|'promote'|'demote'|'remove_post', target })
   const [actionModal, setActionModal] = useState(null);
   const [actionReason, setActionReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Debounce search query
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchInput.trim());
-      setPagination((prev) => ({ ...prev, page: 1 }));
+    const t = setTimeout(() => {
+      setDebouncedUserSearch(userSearchInput.trim());
+      setUserPagination((p) => ({ ...p, page: 1 }));
     }, 300);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
+    return () => clearTimeout(t);
+  }, [userSearchInput]);
 
-  const fetchOverviewAndLogs = useCallback(async () => {
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedPostSearch(postSearchInput.trim());
+      setPostPagination((p) => ({ ...p, page: 1 }));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [postSearchInput]);
+
+  const fetchOverview = useCallback(async () => {
     if (!hasAdminAccess) {
       setAccessDenied(true);
       return;
     }
+    setLoadingOverview(true);
     try {
-      const [ovRes, logRes] = await Promise.all([
+      const [ovRes, anRes] = await Promise.all([
         AdminApi.getAdminOverview(),
-        AdminApi.getAdminLogs(15)
+        AdminApi.getAdminAnalytics(7)
       ]);
       if (ovRes?.data) setOverview(ovRes.data);
-      if (Array.isArray(logRes?.data?.logs)) setLogs(logRes.data.logs);
+      if (anRes?.data) setAnalytics(anRes.data);
     } catch (err) {
-      if (err?.response?.status === 403) {
+      if (err?.response?.status === 403 || err?.response?.status === 401) {
         setAccessDenied(true);
       } else {
-        console.error('Error loading admin overview/logs:', err);
+        setFeedback({ type: 'error', text: err?.response?.data?.message || 'Failed to load overview.' });
       }
+    } finally {
+      setLoadingOverview(false);
     }
-  }, [user?.isAdmin]);
+  }, [hasAdminAccess]);
 
   const fetchUsers = useCallback(
-    async (pageNumber = pagination.page) => {
-      if (!hasAdminAccess) {
-        setAccessDenied(true);
-        return;
-      }
+    async (pageNum = userPagination.page) => {
+      if (!hasAdminAccess) return;
       setLoadingUsers(true);
       try {
         const { data } = await AdminApi.getAdminUsers({
-          page: pageNumber,
-          limit: pagination.limit,
-          search: debouncedSearch,
-          status: statusFilter
+          page: pageNum,
+          limit: userPagination.limit,
+          search: debouncedUserSearch,
+          status: userStatusFilter
         });
         setUsers(Array.isArray(data?.users) ? data.users : []);
-        if (data?.pagination) setPagination(data.pagination);
+        if (data?.pagination) setUserPagination(data.pagination);
       } catch (err) {
-        if (err?.response?.status === 403) {
+        if (err?.response?.status === 403 || err?.response?.status === 401) {
           setAccessDenied(true);
         } else {
-          setFeedback({
-            type: 'error',
-            text: err?.response?.data?.message || 'Failed to load user directory.'
-          });
+          setFeedback({ type: 'error', text: err?.response?.data?.message || 'Failed to load users.' });
         }
       } finally {
         setLoadingUsers(false);
       }
     },
-    [user?.isAdmin, pagination.page, pagination.limit, debouncedSearch, statusFilter]
+    [hasAdminAccess, userPagination.page, userPagination.limit, debouncedUserSearch, userStatusFilter]
   );
 
-  useEffect(() => {
-    if (hasAdminAccess) {
-      setAccessDenied(false);
-      fetchOverviewAndLogs();
-    } else {
-      setAccessDenied(true);
+  const fetchPosts = useCallback(
+    async (pageNum = postPagination.page) => {
+      if (!hasAdminAccess) return;
+      setLoadingPosts(true);
+      try {
+        const { data } = await AdminApi.getAdminPosts({
+          page: pageNum,
+          limit: postPagination.limit,
+          search: debouncedPostSearch,
+          mediaType: postMediaFilter
+        });
+        setPosts(Array.isArray(data?.posts) ? data.posts : []);
+        if (data?.pagination) setPostPagination(data.pagination);
+      } catch (err) {
+        if (err?.response?.status === 403 || err?.response?.status === 401) {
+          setAccessDenied(true);
+        } else {
+          setFeedback({ type: 'error', text: err?.response?.data?.message || 'Failed to load posts.' });
+        }
+      } finally {
+        setLoadingPosts(false);
+      }
+    },
+    [hasAdminAccess, postPagination.page, postPagination.limit, debouncedPostSearch, postMediaFilter]
+  );
+
+  const fetchAnalytics = useCallback(
+    async (days = analyticsDays) => {
+      if (!hasAdminAccess) return;
+      setLoadingAnalytics(true);
+      try {
+        const { data } = await AdminApi.getAdminAnalytics(days);
+        if (data) setAnalytics(data);
+      } catch (err) {
+        setFeedback({ type: 'error', text: err?.response?.data?.message || 'Failed to load analytics.' });
+      } finally {
+        setLoadingAnalytics(false);
+      }
+    },
+    [hasAdminAccess, analyticsDays]
+  );
+
+  const fetchLogs = useCallback(async () => {
+    if (!hasAdminAccess) return;
+    setLoadingLogs(true);
+    try {
+      const { data } = await AdminApi.getAdminLogs(40);
+      setLogs(Array.isArray(data?.logs) ? data.logs : []);
+    } catch (err) {
+      setFeedback({ type: 'error', text: err?.response?.data?.message || 'Failed to load activity logs.' });
+    } finally {
+      setLoadingLogs(false);
     }
-  }, [hasAdminAccess, fetchOverviewAndLogs]);
+  }, [hasAdminAccess]);
+
+  useEffect(() => {
+    if (!hasAdminAccess) {
+      setAccessDenied(true);
+      return;
+    }
+    setAccessDenied(false);
+    if (activeTab === 'overview') fetchOverview();
+    if (activeTab === 'users') fetchUsers(userPagination.page);
+    if (activeTab === 'posts') fetchPosts(postPagination.page);
+    if (activeTab === 'analytics') fetchAnalytics(analyticsDays);
+    if (activeTab === 'logs') fetchLogs();
+  }, [
+    hasAdminAccess,
+    activeTab,
+    fetchOverview,
+    fetchUsers,
+    userPagination.page,
+    fetchPosts,
+    postPagination.page,
+    fetchAnalytics,
+    analyticsDays,
+    fetchLogs
+  ]);
+
+  const handleOpenUserDetail = async (userId) => {
+    setLoadingDetail(true);
+    try {
+      const { data } = await AdminApi.getAdminUserDetails(userId);
+      setDetailData(data);
+    } catch (err) {
+      setFeedback({ type: 'error', text: err?.response?.data?.message || 'Failed to load user details.' });
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
+  const handleConfirmAction = async () => {
+    if (!actionModal || actionLoading) return;
+    const { type, target } = actionModal;
+    const reason = actionReason.trim();
+    if (type === 'remove_post' && !reason) {
+      setFeedback({ type: 'error', text: 'Please provide a reason for removing this post.' });
+      return;
+    }
+
+    setActionLoading(true);
+    try {
+      let res;
+      if (type === 'ban') res = await AdminApi.banUser(target._id, reason);
+      else if (type === 'unban') res = await AdminApi.unbanUser(target._id, reason);
+      else if (type === 'deactivate') res = await AdminApi.deactivateAdminUser(target._id, reason);
+      else if (type === 'reactivate') res = await AdminApi.reactivateAdminUser(target._id, reason);
+      else if (type === 'promote') res = await AdminApi.updateUserRole(target._id, true, reason);
+      else if (type === 'demote') res = await AdminApi.updateUserRole(target._id, false, reason);
+      else if (type === 'remove_post') res = await AdminApi.deleteAdminPost(target._id, reason);
+
+      setFeedback({ type: 'success', text: res?.data?.message || 'Action completed.' });
+      setActionModal(null);
+      setActionReason('');
+      if (type === 'remove_post') {
+        setSelectedPost(null);
+        await fetchPosts(postPagination.page);
+      } else {
+        await fetchUsers(userPagination.page);
+        if (detailData?.user?._id === target._id) {
+          await handleOpenUserDetail(target._id);
+        }
+      }
+      await fetchOverview();
+    } catch (err) {
+      setFeedback({ type: 'error', text: err?.response?.data?.message || 'Action failed.' });
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const handleAdminLogout = () => {
     AdminApi.clearAdminSession();
     navigate('/admin/login', { replace: true });
   };
 
-  useEffect(() => {
-    if (user?.isAdmin === true) {
-      fetchUsers(pagination.page);
-    }
-  }, [user?.isAdmin, pagination.page, debouncedSearch, statusFilter, fetchUsers]);
-
-  const handleOpenDetails = async (targetUser) => {
-    setLoadingDetail(true);
-    setDetailData({ user: targetUser, recentLogs: [] });
-    try {
-      const { data } = await AdminApi.getAdminUserDetails(targetUser._id);
-      setDetailData(data);
-    } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err?.response?.data?.message || 'Could not load user details.'
-      });
-    } finally {
-      setLoadingDetail(false);
-    }
-  };
-
-  const openActionConfirm = (type, targetUser) => {
-    setActionReason('');
-    setActionModal({ type, user: targetUser });
-    setFeedback({ type: '', text: '' });
-  };
-
-  const handleConfirmAction = async (e) => {
-    e.preventDefault();
-    if (!actionModal) return;
-
-    const { type, user: targetUser } = actionModal;
-    if (type === 'ban' && actionReason.trim().length < 3) {
-      return;
-    }
-
-    setActionLoading(true);
-    setFeedback({ type: '', text: '' });
-
-    try {
-      let response;
-      if (type === 'promote') {
-        response = await AdminApi.updateUserRole(targetUser._id, true, actionReason.trim());
-      } else if (type === 'demote') {
-        response = await AdminApi.updateUserRole(targetUser._id, false, actionReason.trim());
-      } else if (type === 'ban') {
-        response = await AdminApi.banUser(targetUser._id, actionReason.trim());
-      } else if (type === 'unban') {
-        response = await AdminApi.unbanUser(targetUser._id, actionReason.trim());
-      }
-
-      setFeedback({
-        type: 'success',
-        text: response?.data?.message || 'Action completed successfully.'
-      });
-      setActionModal(null);
-      setActionReason('');
-
-      // Refresh dashboard data immediately after action
-      await Promise.all([fetchOverviewAndLogs(), fetchUsers(pagination.page)]);
-      if (detailData?.user?._id === targetUser._id) {
-        const refreshed = await AdminApi.getAdminUserDetails(targetUser._id);
-        setDetailData(refreshed.data);
-      }
-    } catch (err) {
-      if (err?.response?.status === 403) {
-        setAccessDenied(true);
-        setActionModal(null);
-      } else {
-        setFeedback({
-          type: 'error',
-          text: err?.response?.data?.message || 'Unable to complete moderation action.'
-        });
-        setActionModal(null);
-      }
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const renderStatusBadges = (u) => {
+  if (accessDenied) {
     return (
-      <div className="admin-status-badges">
-        {!u.isBanned && !u.isDeactivated && (
-          <span className="admin-pill status-active">Active</span>
-        )}
-        {u.isDeactivated && (
-          <span className="admin-pill status-deactivated">Deactivated</span>
-        )}
-        {u.isBanned && (
-          <span className="admin-pill status-banned">Banned</span>
-        )}
+      <div className="adm-denied-wrap">
+        <div className="adm-denied-card">
+          <div className="adm-denied-icon">
+            <GppBadOutlinedIcon style={{ fontSize: 40 }} />
+          </div>
+          <h1>Access Denied (403)</h1>
+          <p>
+            This Admin Management Panel is restricted to verified Nexora administrators. Sign in via
+            the Admin Login portal to continue.
+          </p>
+          <div className="adm-denied-actions">
+            <Link to="/admin/login" className="adm-btn-primary">
+              Go to Admin Login
+            </Link>
+            <Link to="/home" className="adm-btn-secondary">
+              Return to Home
+            </Link>
+          </div>
+        </div>
       </div>
     );
-  };
+  }
 
   return (
-    <div className="Admin-page-layout">
-      <Sidebar
-        onOpenCreate={() => setCreateModalOpen(true)}
-        onOpenSearch={() => setSearchModalOpen(true)}
-        onOpenExplore={() => setExploreModalOpen(true)}
-      />
+    <div className="adm-shell">
+      {/* Sidebar */}
+      <aside className={`adm-sidebar ${mobileNavOpen ? 'open' : ''}`}>
+        <div className="adm-sidebar-top">
+          <div className="adm-brand">
+            <NexoraLogo variant="sidebar" />
+            <span className="adm-role-chip">Admin</span>
+          </div>
+          <button
+            type="button"
+            className="adm-mobile-close"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close navigation"
+          >
+            <CloseIcon fontSize="small" />
+          </button>
+        </div>
 
-      <TopNav
-        onOpenCreate={() => setCreateModalOpen(true)}
-        onOpenSearch={() => setSearchModalOpen(true)}
-      />
+        <nav className="adm-nav">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                className={`adm-nav-item ${activeTab === item.key ? 'active' : ''}`}
+                onClick={() => {
+                  setActiveTab(item.key);
+                  setMobileNavOpen(false);
+                  setFeedback({ type: '', text: '' });
+                }}
+              >
+                <Icon fontSize="small" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-      <main className="Admin-main-container">
-        {accessDenied ? (
-          <div className="Admin-content-wrap">
-            <div className="nex-card admin-access-denied">
-              <div className="denied-icon-circle">
-                <GppBadOutlinedIcon style={{ fontSize: 44 }} />
-              </div>
-              <h1>Access Denied (403)</h1>
-              <p>
-                This area is restricted to verified Nexora administrators. Your current account does not
-                have administrative privileges.
-              </p>
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                <Link to="/admin/login" className="nex-btn-primary">
-                  Admin Login
-                </Link>
-                <Link to="/home" className="nex-btn-secondary">
-                  Return to Home Feed
-                </Link>
-              </div>
+        <div className="adm-sidebar-footer">
+          <button type="button" className="adm-nav-item adm-logout-btn" onClick={handleAdminLogout}>
+            <LogoutOutlinedIcon fontSize="small" />
+            <span>Logout</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="adm-main">
+        <header className="adm-topbar">
+          <div className="adm-topbar-left">
+            <button
+              type="button"
+              className="adm-mobile-menu-btn"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation"
+            >
+              <MenuIcon fontSize="small" />
+            </button>
+            <div>
+              <h1 className="adm-page-title">
+                {NAV_ITEMS.find((n) => n.key === activeTab)?.label || 'Admin Dashboard'}
+              </h1>
+              <span className="adm-page-subtitle">Nexora Platform Governance</span>
             </div>
           </div>
-        ) : (
-          <div className="Admin-content-wrap">
-            {/* Header */}
-            <header className="admin-header">
-              <div>
-                <div className="admin-eyebrow">
-                  <AdminPanelSettingsOutlinedIcon fontSize="small" />
-                  <span>Governance Console</span>
-                </div>
-                <h1 className="admin-title">Admin Dashboard</h1>
-                <p className="admin-subtitle">
-                  Monitor platform health, manage member roles, enforce account moderation, and review audit activity.
-                </p>
-              </div>
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                <Link to="/settings" className="nex-btn-secondary">
-                  Account Settings
-                </Link>
-                <button
-                  type="button"
-                  className="nex-btn-secondary"
-                  onClick={handleAdminLogout}
-                >
-                  Admin Logout
-                </button>
-              </div>
-            </header>
+          <div className="adm-admin-pill">
+            <AdminPanelSettingsOutlinedIcon fontSize="small" />
+            <span>{currentAdminEmail}</span>
+          </div>
+        </header>
 
-            {feedback.text && (
-              <div className={`admin-alert ${feedback.type}`}>
-                {feedback.type === 'success' ? (
-                  <CheckCircleOutlineIcon fontSize="small" />
-                ) : (
-                  <ErrorOutlineIcon fontSize="small" />
-                )}
-                <span>{feedback.text}</span>
-              </div>
+        {feedback.text && (
+          <div className={`adm-alert ${feedback.type}`}>
+            {feedback.type === 'success' ? (
+              <CheckCircleOutlineIcon fontSize="small" />
+            ) : (
+              <ErrorOutlineIcon fontSize="small" />
             )}
+            <span>{feedback.text}</span>
+            <button type="button" onClick={() => setFeedback({ type: '', text: '' })} aria-label="Dismiss">
+              <CloseIcon fontSize="small" />
+            </button>
+          </div>
+        )}
 
-            {/* 1. Overview Stats */}
-            <section className="admin-overview-grid" aria-label="Platform Overview">
-              <div className="nex-card admin-stat-card">
-                <div className="stat-icon-box primary">
-                  <PeopleOutlineIcon />
-                </div>
-                <div>
-                  <span className="stat-label">Total Users</span>
-                  <div className="stat-value">{overview.totalUsers}</div>
-                </div>
+        <div className="adm-content">
+          {/* OVERVIEW */}
+          {activeTab === 'overview' && (
+            <div className="adm-section">
+              <div className="adm-stats-grid">
+                <div className="adm-stat-card"><span>Total Users</span><strong>{overview.totalUsers}</strong></div>
+                <div className="adm-stat-card"><span>Active Users</span><strong className="text-green">{overview.activeUsers}</strong></div>
+                <div className="adm-stat-card"><span>Banned Users</span><strong className="text-red">{overview.bannedUsers}</strong></div>
+                <div className="adm-stat-card"><span>Deactivated</span><strong className="text-amber">{overview.deactivatedUsers}</strong></div>
+                <div className="adm-stat-card"><span>Total Posts</span><strong>{overview.totalPosts}</strong></div>
+                <div className="adm-stat-card"><span>Total Comments</span><strong>{overview.totalComments}</strong></div>
+                <div className="adm-stat-card"><span>Total Stories</span><strong>{overview.totalStories}</strong></div>
+                <div className="adm-stat-card"><span>Total Messages</span><strong>{overview.totalMessages}</strong></div>
               </div>
 
-              <div className="nex-card admin-stat-card">
-                <div className="stat-icon-box success">
-                  <CheckCircleOutlineIcon />
-                </div>
-                <div>
-                  <span className="stat-label">Active Users</span>
-                  <div className="stat-value">{overview.activeUsers}</div>
-                </div>
-              </div>
-
-              <div className="nex-card admin-stat-card">
-                <div className="stat-icon-box warning">
-                  <PersonOffOutlinedIcon />
-                </div>
-                <div>
-                  <span className="stat-label">Deactivated</span>
-                  <div className="stat-value">{overview.deactivatedUsers}</div>
-                </div>
-              </div>
-
-              <div className="nex-card admin-stat-card">
-                <div className="stat-icon-box danger">
-                  <BlockOutlinedIcon />
-                </div>
-                <div>
-                  <span className="stat-label">Banned Users</span>
-                  <div className="stat-value">{overview.bannedUsers}</div>
-                </div>
-              </div>
-
-              <div className="nex-card admin-stat-card">
-                <div className="stat-icon-box cyan">
-                  <VerifiedUserOutlinedIcon />
-                </div>
-                <div>
-                  <span className="stat-label">Administrators</span>
-                  <div className="stat-value">{overview.adminUsers}</div>
-                </div>
-              </div>
-            </section>
-
-            {/* 2. User Management */}
-            <section className="nex-card admin-directory-card" aria-labelledby="directory-heading">
-              <div className="directory-toolbar">
-                <div>
-                  <h2 id="directory-heading" className="section-title">User Management</h2>
-                  <p className="section-subtitle">
-                    {pagination.total} {pagination.total === 1 ? 'account' : 'accounts'} matching current filters
-                  </p>
-                </div>
-
-                <div className="directory-controls">
-                  <div className="admin-search-wrap">
-                    <SearchIcon className="admin-search-icon" fontSize="small" />
-                    <input
-                      type="text"
-                      className="nex-input admin-search-input"
-                      placeholder="Search username, name, or email..."
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                    />
+              <div className="adm-two-col">
+                <div className="adm-panel">
+                  <div className="adm-panel-head">
+                    <h3>7-Day User Registrations</h3>
                   </div>
+                  {loadingOverview ? (
+                    <p className="adm-empty-text">Loading...</p>
+                  ) : (
+                    <TimelineBars data={analytics.timeline} valueKey="users" color="#38bdf8" emptyText="No new users in last 7 days." />
+                  )}
+                </div>
 
-                  <div className="admin-filter-pills" role="tablist" aria-label="Filter users by status">
-                    {STATUS_TABS.map((tab) => (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        role="tab"
-                        aria-selected={statusFilter === tab.key}
-                        className={`filter-pill ${statusFilter === tab.key ? 'active' : ''}`}
-                        onClick={() => {
-                          setStatusFilter(tab.key);
-                          setPagination((prev) => ({ ...prev, page: 1 }));
-                        }}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
+                <div className="adm-panel">
+                  <div className="adm-panel-head">
+                    <h3>7-Day Post Creations</h3>
                   </div>
+                  {loadingOverview ? (
+                    <p className="adm-empty-text">Loading...</p>
+                  ) : (
+                    <TimelineBars data={analytics.timeline} valueKey="posts" color="#8b5cf6" emptyText="No new posts in last 7 days." />
+                  )}
                 </div>
               </div>
 
-              {loadingUsers ? (
-                <div className="admin-loading-state">Loading user records...</div>
-              ) : users.length === 0 ? (
-                <div className="admin-empty-state">No users found for this search or filter.</div>
-              ) : (
-                <div className="admin-table-wrap">
-                  <table className="admin-users-table">
-                    <thead>
-                      <tr>
-                        <th>User</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Status</th>
-                        <th style={{ textAlign: 'right' }}>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {users.map((u) => {
-                        const avatarSrc = u.profilePicture
-                          ? serverPublic + u.profilePicture
-                          : serverPublic + 'defaultProfile.png';
-                        const isSelf = u._id === user?._id;
+              <div className="adm-three-col">
+                <div className="adm-panel">
+                  <div className="adm-panel-head">
+                    <h3>Recent Users</h3>
+                    <button type="button" className="adm-link-btn" onClick={() => setActiveTab('users')}>View all</button>
+                  </div>
+                  {(overview.recentUsers || []).length === 0 ? (
+                    <p className="adm-empty-text">No users yet.</p>
+                  ) : (
+                    <ul className="adm-mini-list">
+                      {overview.recentUsers.map((u) => (
+                        <li key={u._id}>
+                          <span>@{u.username || u.email}</span>
+                          <small>{formatDate(u.createdAt)}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="adm-panel">
+                  <div className="adm-panel-head">
+                    <h3>Recent Posts</h3>
+                    <button type="button" className="adm-link-btn" onClick={() => setActiveTab('posts')}>View all</button>
+                  </div>
+                  {(overview.recentPosts || []).length === 0 ? (
+                    <p className="adm-empty-text">No posts yet.</p>
+                  ) : (
+                    <ul className="adm-mini-list">
+                      {overview.recentPosts.map((p) => (
+                        <li key={p._id}>
+                          <span className="adm-truncate">{p.desc || `${p.mediaCount} media item(s)`}</span>
+                          <small>{formatDate(p.createdAt)}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="adm-panel">
+                  <div className="adm-panel-head">
+                    <h3>Recent Admin Actions</h3>
+                    <button type="button" className="adm-link-btn" onClick={() => setActiveTab('logs')}>View all</button>
+                  </div>
+                  {(overview.recentLogs || []).length === 0 ? (
+                    <p className="adm-empty-text">No admin actions recorded yet.</p>
+                  ) : (
+                    <ul className="adm-mini-list">
+                      {overview.recentLogs.map((l) => (
+                        <li key={l._id}>
+                          <span>{formatActionLabel(l.action)}</span>
+                          <small>{formatDate(l.createdAt)}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* USERS */}
+          {activeTab === 'users' && (
+            <div className="adm-section">
+              <div className="adm-toolbar">
+                <div className="adm-tabs">
+                  {USER_STATUS_TABS.map((t) => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      className={`adm-tab ${userStatusFilter === t.key ? 'active' : ''}`}
+                      onClick={() => {
+                        setUserStatusFilter(t.key);
+                        setUserPagination((p) => ({ ...p, page: 1 }));
+                      }}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="adm-search-box">
+                  <SearchIcon fontSize="small" />
+                  <input
+                    type="text"
+                    placeholder="Search name, username, or email..."
+                    value={userSearchInput}
+                    onChange={(e) => setUserSearchInput(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="adm-table-wrap">
+                <table className="adm-table">
+                  <thead>
+                    <tr>
+                      <th>User</th>
+                      <th>Email</th>
+                      <th>Joined</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loadingUsers ? (
+                      <tr><td colSpan={5} className="adm-empty-cell">Loading users...</td></tr>
+                    ) : users.length === 0 ? (
+                      <tr><td colSpan={5} className="adm-empty-cell">No users match your filter.</td></tr>
+                    ) : (
+                      users.map((u) => {
+                        const isSelf = String(u._id) === String(currentAdminId);
                         return (
                           <tr key={u._id}>
                             <td>
-                              <div className="admin-user-cell">
+                              <div className="adm-user-cell">
                                 <img
-                                  src={avatarSrc}
-                                  alt={u.firstname}
-                                  className="admin-user-avatar"
+                                  src={u.profilePicture ? `${serverPublic}${u.profilePicture}` : `${serverPublic}defaultProfile.png`}
+                                  alt={u.username || 'User'}
                                   onError={(e) => {
                                     e.target.onerror = null;
-                                    e.target.src = serverPublic + 'defaultProfile.png';
+                                    e.target.src = `${serverPublic}defaultProfile.png`;
                                   }}
                                 />
-                                <div className="admin-user-meta">
-                                  <span className="admin-user-name">
-                                    {u.firstname} {u.lastname}
-                                    {isSelf && <span className="you-tag">You</span>}
-                                  </span>
-                                  <span className="admin-user-handle">
-                                    {u.username ? `@${u.username}` : 'Legacy account'}
-                                  </span>
+                                <div>
+                                  <strong>{u.firstname} {u.lastname}</strong>
+                                  <span>@{u.username || 'no_username'}</span>
                                 </div>
                               </div>
                             </td>
-                            <td className="admin-email-cell">{u.email}</td>
+                            <td>{u.email}</td>
+                            <td>{formatDate(u.createdAt)}</td>
                             <td>
-                              <span className={`admin-pill ${u.isAdmin ? 'role-admin' : 'role-member'}`}>
-                                {u.isAdmin ? 'Admin' : 'Member'}
-                              </span>
+                              {u.isBanned ? (
+                                <span className="adm-pill red">Banned</span>
+                              ) : u.isDeactivated ? (
+                                <span className="adm-pill amber">Deactivated</span>
+                              ) : (
+                                <span className="adm-pill green">Active</span>
+                              )}
                             </td>
-                            <td>{renderStatusBadges(u)}</td>
                             <td>
-                              <div className="admin-row-actions">
-                                <button
-                                  type="button"
-                                  className="action-btn-icon"
-                                  title="View Details"
-                                  onClick={() => handleOpenDetails(u)}
-                                >
+                              <div className="adm-row-actions">
+                                <button type="button" className="adm-icon-btn" onClick={() => handleOpenUserDetail(u._id)} title="View details">
                                   <VisibilityOutlinedIcon fontSize="small" />
                                 </button>
-
-                                {u.isAdmin ? (
-                                  <button
-                                    type="button"
-                                    className="action-btn secondary"
-                                    onClick={() => openActionConfirm('demote', u)}
-                                  >
-                                    Demote
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className="action-btn primary"
-                                    onClick={() => openActionConfirm('promote', u)}
-                                  >
-                                    Make Admin
-                                  </button>
-                                )}
-
-                                {u.isBanned ? (
-                                  <button
-                                    type="button"
-                                    className="action-btn success"
-                                    onClick={() => openActionConfirm('unban', u)}
-                                  >
-                                    Unban
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className="action-btn danger"
-                                    disabled={isSelf}
-                                    title={isSelf ? 'Cannot ban yourself' : 'Ban User'}
-                                    onClick={() => openActionConfirm('ban', u)}
-                                  >
-                                    Ban
-                                  </button>
+                                {!isSelf && (
+                                  <>
+                                    {u.isBanned ? (
+                                      <button type="button" className="adm-mini-btn" onClick={() => setActionModal({ type: 'unban', target: u })}>
+                                        Unban
+                                      </button>
+                                    ) : (
+                                      <button type="button" className="adm-mini-btn danger" onClick={() => setActionModal({ type: 'ban', target: u })}>
+                                        Ban
+                                      </button>
+                                    )}
+                                    {u.isDeactivated ? (
+                                      <button type="button" className="adm-mini-btn" onClick={() => setActionModal({ type: 'reactivate', target: u })}>
+                                        Reactivate
+                                      </button>
+                                    ) : (
+                                      <button type="button" className="adm-mini-btn" onClick={() => setActionModal({ type: 'deactivate', target: u })}>
+                                        Deactivate
+                                      </button>
+                                    )}
+                                  </>
                                 )}
                               </div>
                             </td>
                           </tr>
                         );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
 
-              {/* Pagination Controls */}
-              <div className="admin-pagination">
-                <span className="pagination-info">
-                  Page {pagination.page} of {pagination.totalPages}
-                </span>
-                <div className="pagination-buttons">
+              <div className="adm-pagination">
+                <span>Page {userPagination.page} of {userPagination.totalPages} ({userPagination.total} total)</span>
+                <div>
                   <button
                     type="button"
-                    className="nex-btn-secondary page-btn"
-                    disabled={pagination.page <= 1 || loadingUsers}
-                    onClick={() => setPagination((p) => ({ ...p, page: Math.max(1, p.page - 1) }))}
+                    disabled={userPagination.page <= 1}
+                    onClick={() => setUserPagination((p) => ({ ...p, page: p.page - 1 }))}
                   >
                     Previous
                   </button>
                   <button
                     type="button"
-                    className="nex-btn-secondary page-btn"
-                    disabled={pagination.page >= pagination.totalPages || loadingUsers}
-                    onClick={() =>
-                      setPagination((p) => ({ ...p, page: Math.min(p.totalPages, p.page + 1) }))
-                    }
+                    disabled={userPagination.page >= userPagination.totalPages}
+                    onClick={() => setUserPagination((p) => ({ ...p, page: p.page + 1 }))}
                   >
                     Next
                   </button>
                 </div>
               </div>
-            </section>
+            </div>
+          )}
 
-            {/* 3. Recent Admin Activity Log */}
-            <section className="nex-card admin-logs-card" aria-labelledby="audit-heading">
-              <div className="logs-header">
-                <HistoryOutlinedIcon fontSize="small" />
-                <h2 id="audit-heading" className="section-title">Recent Moderation & Role Activity</h2>
-              </div>
-
-              {logs.length === 0 ? (
-                <p className="admin-empty-state" style={{ padding: '20px 0' }}>
-                  No administrative actions have been recorded yet.
-                </p>
-              ) : (
-                <div className="admin-logs-list">
-                  {logs.map((entry) => (
-                    <div key={entry._id} className="admin-log-item">
-                      <div className="log-main">
-                        <span className={`admin-pill log-${entry.action.toLowerCase()}`}>
-                          {formatActionLabel(entry.action)}
-                        </span>
-                        <span className="log-summary">
-                          <strong>@{entry.adminUsername || entry.adminId}</strong> acted on{' '}
-                          <strong>@{entry.targetUsername || entry.targetUserId}</strong>
-                        </span>
-                        {entry.reason && <span className="log-reason">Reason: “{entry.reason}”</span>}
-                      </div>
-                      <span className="log-time">{formatDateTime(entry.createdAt)}</span>
-                    </div>
+          {/* POSTS */}
+          {activeTab === 'posts' && (
+            <div className="adm-section">
+              <div className="adm-toolbar">
+                <div className="adm-tabs">
+                  {POST_MEDIA_TABS.map((t) => (
+                    <button
+                      key={t.key}
+                      type="button"
+                      className={`adm-tab ${postMediaFilter === t.key ? 'active' : ''}`}
+                      onClick={() => {
+                        setPostMediaFilter(t.key);
+                        setPostPagination((p) => ({ ...p, page: 1 }));
+                      }}
+                    >
+                      {t.label}
+                    </button>
                   ))}
                 </div>
-              )}
-            </section>
-          </div>
-        )}
-      </main>
+                <div className="adm-search-box">
+                  <SearchIcon fontSize="small" />
+                  <input
+                    type="text"
+                    placeholder="Search caption or author..."
+                    value={postSearchInput}
+                    onChange={(e) => setPostSearchInput(e.target.value)}
+                  />
+                </div>
+              </div>
 
-      {/* User Details Modal */}
-      {detailData && (
-        <div className="admin-modal-backdrop" onClick={() => setDetailData(null)}>
-          <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="admin-modal-header">
-              <h3>Account Details</h3>
-              <button type="button" className="admin-modal-close" onClick={() => setDetailData(null)}>
-                <CloseIcon fontSize="small" />
-              </button>
-            </div>
-            <div className="admin-modal-body">
-              <div className="detail-identity-row">
-                <img
-                  src={
-                    detailData.user.profilePicture
-                      ? serverPublic + detailData.user.profilePicture
-                      : serverPublic + 'defaultProfile.png'
-                  }
-                  alt={detailData.user.firstname}
-                  className="detail-avatar"
-                  onError={(e) => {
-                    e.target.onerror = null;
-                    e.target.src = serverPublic + 'defaultProfile.png';
-                  }}
-                />
+              <div className="adm-table-wrap">
+                <table className="adm-table">
+                  <thead>
+                    <tr>
+                      <th>Author</th>
+                      <th>Caption</th>
+                      <th>Media</th>
+                      <th>Created</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loadingPosts ? (
+                      <tr><td colSpan={5} className="adm-empty-cell">Loading posts...</td></tr>
+                    ) : posts.length === 0 ? (
+                      <tr><td colSpan={5} className="adm-empty-cell">No posts found.</td></tr>
+                    ) : (
+                      posts.map((p) => {
+                        const mediaCount = Array.isArray(p.media) && p.media.length > 0 ? p.media.length : p.image ? 1 : 0;
+                        return (
+                          <tr key={p._id}>
+                            <td>@{p.author?.username || p.userId}</td>
+                            <td className="adm-truncate-cell">{p.desc || <em>No caption</em>}</td>
+                            <td>{mediaCount > 0 ? `${mediaCount} file(s)` : 'Text only'}</td>
+                            <td>{formatDate(p.createdAt)}</td>
+                            <td>
+                              <div className="adm-row-actions">
+                                <button type="button" className="adm-icon-btn" onClick={() => setSelectedPost(p)} title="Inspect post">
+                                  <VisibilityOutlinedIcon fontSize="small" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="adm-mini-btn danger"
+                                  onClick={() => setActionModal({ type: 'remove_post', target: p })}
+                                >
+                                  <DeleteOutlineIcon style={{ fontSize: 14 }} /> Remove
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="adm-pagination">
+                <span>Page {postPagination.page} of {postPagination.totalPages} ({postPagination.total} total)</span>
                 <div>
-                  <h4 className="detail-name">
-                    {detailData.user.firstname} {detailData.user.lastname}
-                  </h4>
-                  <div className="detail-handle">
-                    {detailData.user.username ? `@${detailData.user.username}` : 'No username set'}
+                  <button
+                    type="button"
+                    disabled={postPagination.page <= 1}
+                    onClick={() => setPostPagination((p) => ({ ...p, page: p.page - 1 }))}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    disabled={postPagination.page >= postPagination.totalPages}
+                    onClick={() => setPostPagination((p) => ({ ...p, page: p.page + 1 }))}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ANALYTICS */}
+          {activeTab === 'analytics' && (
+            <div className="adm-section">
+              <div className="adm-toolbar">
+                <div className="adm-tabs">
+                  {[7, 30, 90].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      className={`adm-tab ${analyticsDays === d ? 'active' : ''}`}
+                      onClick={() => setAnalyticsDays(d)}
+                    >
+                      Last {d} days
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {loadingAnalytics ? (
+                <p className="adm-empty-text">Loading analytics...</p>
+              ) : (
+                <>
+                  <div className="adm-two-col">
+                    <div className="adm-panel">
+                      <h3>User Growth ({analyticsDays}d)</h3>
+                      <TimelineBars data={analytics.timeline} valueKey="users" color="#38bdf8" emptyText="No registrations in this period." />
+                    </div>
+                    <div className="adm-panel">
+                      <h3>Post Creation Trends ({analyticsDays}d)</h3>
+                      <TimelineBars data={analytics.timeline} valueKey="posts" color="#8b5cf6" emptyText="No posts in this period." />
+                    </div>
                   </div>
-                  <div style={{ marginTop: 6 }}>{renderStatusBadges(detailData.user)}</div>
-                </div>
-              </div>
 
-              <div className="detail-grid">
-                <div className="detail-field">
-                  <span className="df-label">Email</span>
-                  <span className="df-value">{detailData.user.email}</span>
-                </div>
-                <div className="detail-field">
-                  <span className="df-label">Role</span>
-                  <span className="df-value">{detailData.user.isAdmin ? 'Administrator' : 'Standard Member'}</span>
-                </div>
-                <div className="detail-field">
-                  <span className="df-label">Privacy</span>
-                  <span className="df-value">{detailData.user.isPrivate ? 'Private' : 'Public'}</span>
-                </div>
-                <div className="detail-field">
-                  <span className="df-label">Joined</span>
-                  <span className="df-value">{formatDate(detailData.user.createdAt)}</span>
-                </div>
-                <div className="detail-field">
-                  <span className="df-label">Followers / Following</span>
-                  <span className="df-value">
-                    {detailData.user.followersCount ?? 0} / {detailData.user.followingCount ?? 0}
-                  </span>
-                </div>
-                <div className="detail-field">
-                  <span className="df-label">Deactivated</span>
-                  <span className="df-value">
-                    {detailData.user.isDeactivated
-                      ? `Yes (${formatDate(detailData.user.deactivatedAt)})`
-                      : 'No'}
-                  </span>
-                </div>
-              </div>
-
-              {detailData.user.isBanned && (
-                <div className="detail-ban-box">
-                  <strong>Banned Account</strong>
-                  <div>Banned On: {formatDateTime(detailData.user.bannedAt)}</div>
-                  <div>Reason: {detailData.user.banReason || 'No reason recorded'}</div>
-                </div>
+                  <div className="adm-two-col">
+                    <div className="adm-panel">
+                      <h3>Account Status Breakdown</h3>
+                      <ul className="adm-mini-list">
+                        <li><span>Active Accounts</span><strong>{analytics.accountStatus?.active || 0}</strong></li>
+                        <li><span>Banned Accounts</span><strong>{analytics.accountStatus?.banned || 0}</strong></li>
+                        <li><span>Deactivated Accounts</span><strong>{analytics.accountStatus?.deactivated || 0}</strong></li>
+                      </ul>
+                    </div>
+                    <div className="adm-panel">
+                      <h3>Platform Engagement & Moderation</h3>
+                      <ul className="adm-mini-list">
+                        <li><span>Total Post Likes</span><strong>{analytics.engagement?.totalLikes || 0}</strong></li>
+                        <li><span>Total Active Comments</span><strong>{analytics.engagement?.totalComments || 0}</strong></li>
+                        {Object.entries(analytics.moderationBreakdown || {}).map(([act, count]) => (
+                          <li key={act}><span>{formatActionLabel(act)}</span><strong>{count}</strong></li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </>
               )}
+            </div>
+          )}
 
-              <div className="detail-logs-section">
-                <h5>Account Audit History</h5>
-                {loadingDetail ? (
-                  <p className="admin-empty-state">Loading history...</p>
-                ) : !detailData.recentLogs || detailData.recentLogs.length === 0 ? (
-                  <p className="admin-empty-state" style={{ padding: '10px 0' }}>
-                    No prior moderation events for this user.
-                  </p>
-                ) : (
-                  <div className="detail-logs-list">
-                    {detailData.recentLogs.map((log) => (
-                      <div key={log._id} className="detail-log-row">
-                        <span>{formatActionLabel(log.action)}</span>
-                        {log.reason && <span className="dl-reason">({log.reason})</span>}
-                        <span className="dl-date">{formatDateTime(log.createdAt)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+          {/* ACTIVITY LOGS */}
+          {activeTab === 'logs' && (
+            <div className="adm-section">
+              <div className="adm-table-wrap">
+                <table className="adm-table">
+                  <thead>
+                    <tr>
+                      <th>Admin</th>
+                      <th>Action</th>
+                      <th>Target</th>
+                      <th>Reason</th>
+                      <th>Date & Time</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loadingLogs ? (
+                      <tr><td colSpan={5} className="adm-empty-cell">Loading logs...</td></tr>
+                    ) : logs.length === 0 ? (
+                      <tr><td colSpan={5} className="adm-empty-cell">No activity logs recorded yet.</td></tr>
+                    ) : (
+                      logs.map((l) => (
+                        <tr key={l._id}>
+                          <td>{l.adminUsername || l.adminId}</td>
+                          <td><span className="adm-pill blue">{formatActionLabel(l.action)}</span></td>
+                          <td>{l.targetUsername || l.targetUserId}</td>
+                          <td>{l.reason || '—'}</td>
+                          <td>{formatDateTime(l.createdAt)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* SETTINGS */}
+          {activeTab === 'settings' && (
+            <div className="adm-section">
+              <div className="adm-panel adm-settings-card">
+                <h3>Administrator Session</h3>
+                <ul className="adm-mini-list">
+                  <li><span>Admin Email</span><strong>{currentAdminEmail}</strong></li>
+                  <li><span>Session Mode</span><strong>{adminSession ? 'Static Admin JWT' : 'Database Admin User'}</strong></li>
+                  <li><span>Backend Authorization</span><strong>JWT + adminMiddleWare</strong></li>
+                </ul>
+                <div className="adm-settings-actions">
+                  <button type="button" className="adm-btn-primary" onClick={handleAdminLogout}>
+                    Sign Out of Admin Panel
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* User Detail Modal */}
+      {(loadingDetail || detailData) && (
+        <div className="adm-modal-backdrop" onClick={() => setDetailData(null)}>
+          <div className="adm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="adm-modal-head">
+              <h3>User Account Details</h3>
+              <button type="button" onClick={() => setDetailData(null)}><CloseIcon fontSize="small" /></button>
+            </div>
+            {loadingDetail ? (
+              <p className="adm-empty-text">Loading...</p>
+            ) : (
+              detailData?.user && (
+                <div className="adm-modal-body">
+                  <p><strong>Name:</strong> {detailData.user.firstname} {detailData.user.lastname}</p>
+                  <p><strong>Username:</strong> @{detailData.user.username || '—'}</p>
+                  <p><strong>Email:</strong> {detailData.user.email}</p>
+                  <p><strong>Followers:</strong> {detailData.user.followersCount} • <strong>Following:</strong> {detailData.user.followingCount}</p>
+                  <p><strong>Joined:</strong> {formatDateTime(detailData.user.createdAt)}</p>
+                  {detailData.user.banReason && <p><strong>Ban Reason:</strong> {detailData.user.banReason}</p>}
+                </div>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Post Detail Modal */}
+      {selectedPost && (
+        <div className="adm-modal-backdrop" onClick={() => setSelectedPost(null)}>
+          <div className="adm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="adm-modal-head">
+              <h3>Post Details</h3>
+              <button type="button" onClick={() => setSelectedPost(null)}><CloseIcon fontSize="small" /></button>
+            </div>
+            <div className="adm-modal-body">
+              <p><strong>Author:</strong> @{selectedPost.author?.username || selectedPost.userId}</p>
+              <p><strong>Created:</strong> {formatDateTime(selectedPost.createdAt)}</p>
+              <p><strong>Caption:</strong> {selectedPost.desc || 'No caption'}</p>
+              {selectedPost.image && (
+                <img
+                  src={resolveMediaUrl(selectedPost.image, 'image')}
+                  alt="Post attachment"
+                  className="adm-post-preview-img"
+                />
+              )}
+              <div className="adm-modal-actions">
+                <button
+                  type="button"
+                  className="adm-mini-btn danger"
+                  onClick={() => setActionModal({ type: 'remove_post', target: selectedPost })}
+                >
+                  Remove Post
+                </button>
               </div>
             </div>
           </div>
@@ -731,86 +1017,37 @@ const AdminDashboard = () => {
 
       {/* Confirmation Action Modal */}
       {actionModal && (
-        <div className="admin-modal-backdrop" onClick={() => !actionLoading && setActionModal(null)}>
-          <div className="admin-modal-card confirm-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="admin-modal-header">
-              <h3>
-                {actionModal.type === 'promote' && 'Promote to Administrator'}
-                {actionModal.type === 'demote' && 'Demote Administrator'}
-                {actionModal.type === 'ban' && 'Ban User Account'}
-                {actionModal.type === 'unban' && 'Unban User Account'}
-              </h3>
-              <button
-                type="button"
-                className="admin-modal-close"
-                disabled={actionLoading}
-                onClick={() => setActionModal(null)}
-              >
-                <CloseIcon fontSize="small" />
-              </button>
+        <div className="adm-modal-backdrop" onClick={() => !actionLoading && setActionModal(null)}>
+          <div className="adm-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="adm-modal-head">
+              <h3>Confirm {formatActionLabel(actionModal.type.toUpperCase())}</h3>
+              <button type="button" onClick={() => !actionLoading && setActionModal(null)}><CloseIcon fontSize="small" /></button>
             </div>
-
-            <form className="admin-modal-body" onSubmit={handleConfirmAction}>
-              <p className="confirm-text">
-                {actionModal.type === 'promote' &&
-                  `Grant full administrator privileges to @${actionModal.user.username || actionModal.user.firstname}?`}
-                {actionModal.type === 'demote' &&
-                  `Revoke administrator privileges from @${actionModal.user.username || actionModal.user.firstname}? The last active administrator cannot be demoted.`}
-                {actionModal.type === 'ban' &&
-                  `Ban @${actionModal.user.username || actionModal.user.firstname}? They will immediately lose access, be prevented from logging in, and their account will be hidden without deleting records.`}
-                {actionModal.type === 'unban' &&
-                  `Lift the ban for @${actionModal.user.username || actionModal.user.firstname}? If the account was also deactivated by the user, it will remain deactivated.`}
+            <div className="adm-modal-body">
+              <p>
+                {actionModal.type === 'remove_post'
+                  ? 'Provide a moderation reason to permanently remove this post:'
+                  : `Confirm action on @${actionModal.target?.username || actionModal.target?.email}:`}
               </p>
-
-              <div className="confirm-field">
-                <label className="settings-label">
-                  {actionModal.type === 'ban' ? 'Ban Reason (Required)' : 'Audit Note (Optional)'}
-                </label>
-                <textarea
-                  className="nex-input admin-textarea"
-                  rows="3"
-                  placeholder={
-                    actionModal.type === 'ban'
-                      ? 'Specify policy violation or reason for ban...'
-                      : 'Optional note for the audit log...'
-                  }
-                  value={actionReason}
-                  onChange={(e) => setActionReason(e.target.value)}
-                  required={actionModal.type === 'ban'}
-                />
-              </div>
-
-              <div className="confirm-actions">
-                <button
-                  type="button"
-                  className="nex-btn-secondary"
-                  disabled={actionLoading}
-                  onClick={() => setActionModal(null)}
-                >
+              <textarea
+                rows={3}
+                className="adm-reason-input"
+                placeholder={actionModal.type === 'remove_post' ? 'Reason (required)...' : 'Optional reason...'}
+                value={actionReason}
+                onChange={(e) => setActionReason(e.target.value)}
+              />
+              <div className="adm-modal-actions">
+                <button type="button" className="adm-btn-secondary" onClick={() => setActionModal(null)} disabled={actionLoading}>
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className={actionModal.type === 'ban' || actionModal.type === 'demote' ? 'nex-btn-danger' : 'nex-btn-primary'}
-                  disabled={actionLoading || (actionModal.type === 'ban' && actionReason.trim().length < 3)}
-                >
+                <button type="button" className="adm-btn-primary" onClick={handleConfirmAction} disabled={actionLoading}>
                   {actionLoading ? 'Processing...' : 'Confirm'}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         </div>
       )}
-
-      <BottomNav
-        onOpenCreate={() => setCreateModalOpen(true)}
-        onOpenSearch={() => setSearchModalOpen(true)}
-        onOpenExplore={() => setExploreModalOpen(true)}
-      />
-
-      <CreatePostModal isOpen={createModalOpen} onClose={() => setCreateModalOpen(false)} />
-      <SearchModal isOpen={searchModalOpen} onClose={() => setSearchModalOpen(false)} />
-      <ExploreModal isOpen={exploreModalOpen} onClose={() => setExploreModalOpen(false)} />
     </div>
   );
 };
